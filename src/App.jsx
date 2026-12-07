@@ -100,6 +100,11 @@ export default function App() {
   const [friendSearchQuery, setFriendSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
+  // 프로필(닉네임) 수정 모달 상태
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [editNicknameInput, setEditNicknameInput] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 2400);
@@ -236,6 +241,41 @@ export default function App() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     showToast('로그아웃되었습니다.');
+  };
+
+  // 프로필 수정 모달 열기 & 저장
+  const openProfileEditor = () => {
+    if (!myProfile) return;
+    setEditNicknameInput(myProfile.name || '');
+    setShowProfileModal(true);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const trimmedName = editNicknameInput.trim();
+    if (!trimmedName || !myProfile) return;
+
+    setSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name: trimmedName })
+        .eq('id', myProfile.id);
+
+      if (error) throw error;
+
+      // 로컬 상태 즉시 반영
+      setMyProfile((prev) => ({ ...prev, name: trimmedName }));
+      setAllProfiles((prev) =>
+        prev.map((p) => (p.id === myProfile.id ? { ...p, name: trimmedName } : p))
+      );
+      setShowProfileModal(false);
+      showToast('닉네임이 변경되었어요.');
+    } catch (err) {
+      showToast('닉네임 변경에 실패했어요: ' + (err.message || '권한 확인 필요'));
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const myUserId = session?.user?.id;
@@ -674,9 +714,15 @@ export default function App() {
                 mntd
               </span>
               {myProfile && (
-                <span className="text-[11px] text-zinc-400 font-medium truncate ml-0.5">
-                  {myProfile.handle}
-                </span>
+                <button
+                  type="button"
+                  onClick={openProfileEditor}
+                  title="닉네임 수정하기"
+                  className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-900 bg-stone-50 hover:bg-stone-100 px-2 py-0.5 rounded-full font-medium truncate ml-0.5 transition"
+                >
+                  <span className="truncate">{myProfile.name}</span>
+                  <Pencil className="w-2.5 h-2.5 shrink-0 text-zinc-400" />
+                </button>
               )}
             </div>
 
@@ -1040,9 +1086,19 @@ export default function App() {
                               {user.name}
                             </span>
                             {isMe && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700">
-                                나
-                              </span>
+                              <>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700">
+                                  나
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={openProfileEditor}
+                                  title="닉네임 수정"
+                                  className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                              </>
                             )}
                           </div>
                           <p className="text-[11px] text-zinc-400">{user.handle}</p>
@@ -1093,6 +1149,59 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* 닉네임 수정 모달 */}
+        {showProfileModal && myProfile && (
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setShowProfileModal(false)}
+          >
+            <form
+              onSubmit={handleSaveProfile}
+              className="bg-white rounded-3xl w-full max-w-xs p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-zinc-900">닉네임 수정</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowProfileModal(false)}
+                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-zinc-500">
+                  표시될 닉네임
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  maxLength={20}
+                  value={editNicknameInput}
+                  onChange={(e) => setEditNicknameInput(e.target.value)}
+                  placeholder="새 닉네임을 입력하세요"
+                  className="w-full text-sm bg-stone-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
+                />
+                <p className="text-[11px] text-zinc-400">
+                  내 아이디: {myProfile.handle}
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingProfile || !editNicknameInput.trim()}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {savingProfile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                저장하기
+              </button>
+            </form>
+          </div>
+        )}
 
         {/* 다른 날 또 하기 모달 */}
         {copyModalTodo && (
