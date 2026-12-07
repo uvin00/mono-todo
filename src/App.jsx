@@ -532,18 +532,26 @@ export default function App() {
     }));
   }, [myProfile, allProfiles, followingIds, todos, selectedDate]);
 
-  // 친구 검색 필터링 (검색어를 입력했을 때만 일치하는 사용자 표시)
+  // '@'만 입력했는지 여부 체크용 정제 키워드
+  const cleanedSearchKeyword = useMemo(
+    () => friendSearchQuery.trim().replace(/^@+/, '').toLowerCase(),
+    [friendSearchQuery]
+  );
+
+  // 친구 검색 필터링 ('@' 뒤에 실제 글자 1자 이상 입력 시에만 노출)
   const searchableUsers = useMemo(() => {
-    const q = friendSearchQuery.trim().toLowerCase();
-    if (!q) return [];
+    if (!cleanedSearchKeyword) return [];
     return allProfiles
       .filter((p) => p.id !== myUserId)
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.handle.toLowerCase().includes(q)
-      );
-  }, [allProfiles, myUserId, friendSearchQuery]);
+      .filter((p) => {
+        const cleanHandle = (p.handle || '').replace(/^@+/, '').toLowerCase();
+        const cleanName = (p.name || '').toLowerCase();
+        return (
+          cleanName.includes(cleanedSearchKeyword) ||
+          cleanHandle.includes(cleanedSearchKeyword)
+        );
+      });
+  }, [allProfiles, myUserId, cleanedSearchKeyword]);
 
   // 로딩 중 화면
   if (authLoading) {
@@ -1122,7 +1130,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 친구 찾기 모달 (검색어 입력 시에만 목록 노출) */}
+        {/* 친구 찾기 모달 ('@' 뒤에 1글자 이상 입력 시에만 목록 노출) */}
         {showFriendModal && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
@@ -1155,7 +1163,7 @@ export default function App() {
               </div>
 
               <div className="min-h-[140px] max-h-64 overflow-y-auto">
-                {!friendSearchQuery.trim() ? (
+                {!cleanedSearchKeyword ? (
                   <div className="py-10 text-center text-xs text-zinc-400 space-y-1">
                     <p>친구의 닉네임이나 @아이디를 입력해 주세요.</p>
                     <p className="text-zinc-300">검색어와 일치하는 사용자만 표시됩니다.</p>
