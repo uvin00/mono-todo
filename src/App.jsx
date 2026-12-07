@@ -15,11 +15,11 @@ import {
   UserPlus,
   UserCheck,
   X,
-  Sparkles,
   Pencil,
   LogOut,
   Search,
   Loader2,
+  GripVertical,
 } from 'lucide-react';
 
 // 날짜 포맷 헬퍼 (YYYY-MM-DD)
@@ -42,6 +42,16 @@ const formatKoreanDate = (dateStr) => {
   const date = new Date(y, m - 1, d);
   const days = ['일', '월', '화', '수', '목', '금', '토'];
   return `${m}월 ${d}일 (${days[date.getDay()]})`;
+};
+
+// 순서(position) 기준 정렬 헬퍼
+const sortTodos = (list) => {
+  return [...list].sort((a, b) => {
+    const posA = a.position ?? 0;
+    const posB = b.position ?? 0;
+    if (posA !== posB) return posA - posB;
+    return new Date(a.created_at) - new Date(b.created_at);
+  });
 };
 
 export default function App() {
@@ -78,6 +88,10 @@ export default function App() {
   // 수정 모드 상태
   const [editingTodoId, setEditingTodoId] = useState(null);
   const [editingText, setEditingText] = useState('');
+
+  // 드래그 앤 드롭 상태
+  const [draggedTodoId, setDraggedTodoId] = useState(null);
+  const [dragOverTodoId, setDragOverTodoId] = useState(null);
 
   // 모달 & 검색 & 토스트 상태
   const [copyModalTodo, setCopyModalTodo] = useState(null);
@@ -121,7 +135,6 @@ export default function App() {
     const fetchAllData = async () => {
       setDataLoading(true);
       try {
-        // 모든 유저 프로필 불러오기
         const { data: profilesData } = await supabase
           .from('profiles')
           .select('*')
@@ -133,7 +146,6 @@ export default function App() {
           setMyProfile(me || null);
         }
 
-        // 내가 팔로우 중인 친구 ID 목록
         const { data: followsData } = await supabase
           .from('follows')
           .select('following_id')
@@ -143,14 +155,14 @@ export default function App() {
           setFollowingIds(followsData.map((f) => f.following_id));
         }
 
-        // 할 일 목록 불러오기
         const { data: todosData } = await supabase
           .from('todos')
           .select('*')
+          .order('position', { ascending: true })
           .order('created_at', { ascending: true });
 
         if (todosData) {
-          setTodos(todosData);
+          setTodos(sortTodos(todosData));
         }
       } finally {
         setDataLoading(false);
@@ -159,7 +171,6 @@ export default function App() {
 
     fetchAllData();
 
-    // 실시간(Realtime) DB 변경 감지 (PC <-> 모바일 즉시 동기화)
     const channel = supabase
       .channel('realtime-todos')
       .on(
@@ -168,11 +179,13 @@ export default function App() {
         (payload) => {
           if (payload.eventType === 'INSERT') {
             setTodos((prev) =>
-              prev.some((t) => t.id === payload.new.id) ? prev : [...prev, payload.new]
+              prev.some((t) => t.id === payload.new.id)
+                ? prev
+                : sortTodos([...prev, payload.new])
             );
           } else if (payload.eventType === 'UPDATE') {
             setTodos((prev) =>
-              prev.map((t) => (t.id === payload.new.id ? payload.new : t))
+              sortTodos(prev.map((t) => (t.id === payload.new.id ? payload.new : t)))
             );
           } else if (payload.eventType === 'DELETE') {
             setTodos((prev) => prev.filter((t) => t.id !== payload.old.id));
@@ -225,12 +238,28 @@ export default function App() {
     showToast('로그아웃되었습니다.');
   };
 
+  const myUserId = session?.user?.id;
+
+  // 선택된 날짜의 내 할 일 (position 순 정렬)
+  const myTodosForDate = useMemo(
+    () =>
+      sortTodos(
+        todos.filter((t) => t.user_id === myUserId && t.date === selectedDate)
+      ),
+    [todos, myUserId, selectedDate]
+  );
+
   // 할 일 추가
   const handleAddTodo = async (e) => {
     e.preventDefault();
     if (!newTodoText.trim() || !session?.user) return;
     const title = newTodoText.trim();
     setNewTodoText('');
+
+    const maxPos =
+      myTodosForDate.length > 0
+        ? Math.max(...myTodosForDate.map((t) => t.position ?? 0)) + 1
+        : 0;
 
     const { data, error } = await supabase
       .from('todos')
@@ -239,6 +268,7 @@ export default function App() {
         date: selectedDate,
         title,
         is_done: false,
+        position: maxPos,
       })
       .select()
       .single();
@@ -249,8 +279,68 @@ export default function App() {
     }
 
     if (data) {
-      setTodos((prev) => (prev.some((t) => t.id === data.id) ? prev : [...prev, data]));
+      setTodos((prev) =>
+        prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
     }
+  };
+
+  // 드래그 앤 드롭 순서 변경 처리
+  const handleDragStart = (e, todoId) => {
+    setDraggedTodoId(todoId);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e, targetTodoId) => {
+    e.preventDefault();
+    if (draggedTodoId && draggedTodoId !== targetTodoId) {
+      setDragOverTodoId(targetTodoId);
+    }
+  };
+
+  const handleDrop = async (e, targetTodoId) => {
+    e.preventDefault();
+    setDragOverTodoId(null);
+
+    if (!draggedTodoId || draggedTodoId === targetTodoId) {
+      setDraggedTodoId(null);
+      return;
+    }
+
+    const currentList = [...myTodosForDate];
+    const fromIndex = currentList.findIndex((t) => t.id === draggedTodoId);
+    const toIndex = currentList.findIndex((t) => t.id === targetTodoId);
+
+    if (fromIndex === -1 || toIndex === -1) {
+      setDraggedTodoId(null);
+      return;
+    }
+
+    const [movedItem] = currentList.splice(fromIndex, 1);
+    currentList.splice(toIndex, 0, movedItem);
+
+    // 새 순서 번호(position) 부여
+    const updatedItems = currentList.map((item, idx) => ({
+      ...item,
+      position: idx,
+    }));
+
+    // 화면 즉시 반영
+    setTodos((prev) => {
+      const updatedMap = new Map(updatedItems.map((item) => [item.id, item]));
+      return sortTodos(prev.map((t) => updatedMap.get(t.id) || t));
+    });
+    setDraggedTodoId(null);
+
+    // Supabase DB에 변경된 순서 일괄 업데이트
+    await Promise.all(
+      updatedItems.map((item) =>
+        supabase
+          .from('todos')
+          .update({ position: item.position })
+          .eq('id', item.id)
+      )
+    );
   };
 
   // 완료 체크 토글
@@ -324,12 +414,15 @@ export default function App() {
         date: nextDay,
         title: todo.title,
         is_done: false,
+        position: 999,
       })
       .select()
       .single();
 
     if (!error && data) {
-      setTodos((prev) => (prev.some((t) => t.id === data.id) ? prev : [...prev, data]));
+      setTodos((prev) =>
+        prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
       showToast(`${formatKoreanDate(nextDay)}에 할 일을 복제했어요.`);
     }
   };
@@ -354,12 +447,15 @@ export default function App() {
         date: targetDate,
         title,
         is_done: false,
+        position: 999,
       })
       .select()
       .single();
 
     if (!error && data) {
-      setTodos((prev) => (prev.some((t) => t.id === data.id) ? prev : [...prev, data]));
+      setTodos((prev) =>
+        prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
       showToast(`${formatKoreanDate(targetDate)}에 할 일을 추가했어요.`);
     }
   };
@@ -395,11 +491,13 @@ export default function App() {
         .delete()
         .eq('follower_id', myId)
         .eq('following_id', targetUserId);
+      showToast('팔로우를 취소했어요.');
     } else {
       setFollowingIds((prev) => [...prev, targetUserId]);
       await supabase
         .from('follows')
         .insert({ follower_id: myId, following_id: targetUserId });
+      showToast('친구를 팔로우했어요.');
     }
   };
 
@@ -420,14 +518,6 @@ export default function App() {
     return days;
   }, [currentMonth]);
 
-  const myUserId = session?.user?.id;
-
-  // 선택된 날짜의 내 할 일
-  const myTodosForDate = useMemo(
-    () => todos.filter((t) => t.user_id === myUserId && t.date === selectedDate),
-    [todos, myUserId, selectedDate]
-  );
-
   // 함께 보기 피드 데이터 (나 + 팔로우 중인 친구들)
   const togetherFeed = useMemo(() => {
     if (!myProfile) return [];
@@ -436,18 +526,20 @@ export default function App() {
 
     return activeUsers.map((user) => ({
       user,
-      items: todos.filter((t) => t.user_id === user.id && t.date === selectedDate),
+      items: sortTodos(
+        todos.filter((t) => t.user_id === user.id && t.date === selectedDate)
+      ),
     }));
   }, [myProfile, allProfiles, followingIds, todos, selectedDate]);
 
-  // 친구 검색 필터링 (나를 제외한 전체 가입자)
+  // 친구 검색 필터링 (검색어를 입력했을 때만 일치하는 사용자 표시)
   const searchableUsers = useMemo(() => {
     const q = friendSearchQuery.trim().toLowerCase();
+    if (!q) return [];
     return allProfiles
       .filter((p) => p.id !== myUserId)
       .filter(
         (p) =>
-          !q ||
           p.name.toLowerCase().includes(q) ||
           p.handle.toLowerCase().includes(q)
       );
@@ -470,10 +562,13 @@ export default function App() {
           <div className="space-y-1.5 text-center">
             <div className="inline-flex items-center gap-2 justify-center">
               <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-              <h1 className="text-xl font-bold tracking-tight">mono.todo</h1>
+              <h1 className="text-xl font-bold tracking-tight">mono todo</h1>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500">
+                mntd
+              </span>
             </div>
             <p className="text-xs text-zinc-400">
-              군더더기 없는 하루 기록 & 친구와 함께하는 투두
+              친구와 함께하는 가장 심플한 투두리스트
             </p>
           </div>
 
@@ -562,9 +657,12 @@ export default function App() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-              <h1 className="text-lg font-bold tracking-tight text-zinc-900">mono.todo</h1>
+              <h1 className="text-lg font-bold tracking-tight text-zinc-900">mono todo</h1>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500">
+                mntd
+              </span>
               {myProfile && (
-                <span className="text-[11px] text-zinc-400 font-medium ml-1">
+                <span className="text-[11px] text-zinc-400 font-medium ml-0.5">
                   {myProfile.handle}
                 </span>
               )}
@@ -573,7 +671,10 @@ export default function App() {
             <div className="flex items-center gap-1.5">
               {viewMode === 'together' && (
                 <button
-                  onClick={() => setShowFriendModal(true)}
+                  onClick={() => {
+                    setFriendSearchQuery('');
+                    setShowFriendModal(true);
+                  }}
                   className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-zinc-700 transition"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
@@ -764,11 +865,28 @@ export default function App() {
                 <ul className="space-y-2">
                   {myTodosForDate.map((todo) => {
                     const isEditing = editingTodoId === todo.id;
+                    const isDragging = draggedTodoId === todo.id;
+                    const isDragOver = dragOverTodoId === todo.id;
 
                     return (
                       <li
                         key={todo.id}
-                        className="flex items-center justify-between p-3 rounded-xl bg-stone-50/80 hover:bg-stone-100/80 border border-stone-100 transition relative"
+                        draggable={!isEditing}
+                        onDragStart={(e) => handleDragStart(e, todo.id)}
+                        onDragOver={(e) => handleDragOver(e, todo.id)}
+                        onDragLeave={() => setDragOverTodoId(null)}
+                        onDrop={(e) => handleDrop(e, todo.id)}
+                        onDragEnd={() => {
+                          setDraggedTodoId(null);
+                          setDragOverTodoId(null);
+                        }}
+                        className={`flex items-center justify-between p-3 rounded-xl bg-stone-50/80 hover:bg-stone-100/80 border transition relative ${
+                          isDragging
+                            ? 'opacity-40 border-zinc-400'
+                            : isDragOver
+                            ? 'border-zinc-900 bg-stone-100'
+                            : 'border-stone-100'
+                        }`}
                       >
                         {isEditing ? (
                           <div className="flex items-center gap-2 flex-1">
@@ -798,7 +916,13 @@ export default function App() {
                           </div>
                         ) : (
                           <>
-                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <span
+                                title="드래그해서 순서 변경"
+                                className="cursor-grab active:cursor-grabbing text-zinc-300 hover:text-zinc-500 shrink-0"
+                              >
+                                <GripVertical className="w-4 h-4" />
+                              </span>
                               <button
                                 onClick={() => toggleTodo(todo)}
                                 className={`w-5 h-5 rounded-md flex items-center justify-center border transition shrink-0 ${
@@ -812,7 +936,7 @@ export default function App() {
                               <span
                                 onClick={() => startEditing(todo)}
                                 title="클릭해서 수정"
-                                className={`text-sm transition cursor-pointer truncate flex-1 ${
+                                className={`text-sm transition cursor-pointer truncate flex-1 ml-1 ${
                                   todo.is_done ? 'line-through text-zinc-400' : 'text-zinc-800 font-medium'
                                 }`}
                               >
@@ -887,26 +1011,22 @@ export default function App() {
                 return (
                   <div
                     key={user.id}
-                    className={`p-4 rounded-2xl border transition ${
-                      isMe
-                        ? 'bg-white border-zinc-300 shadow-2xs'
-                        : 'bg-stone-50/70 border-stone-200/70'
-                    }`}
+                    className={`p-4 rounded-2xl border ${
+                      isMe ? 'bg-stone-50/90 border-stone-200' : 'bg-white border-stone-100 shadow-xs'
+                    } space-y-3`}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                            user.color || 'bg-zinc-900 text-white'
-                          }`}
-                        >
-                          {user.name[0]}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center">
+                          {user.name?.[0] || 'U'}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-bold text-zinc-900">{user.name}</span>
+                            <span className="text-sm font-bold text-zinc-900">
+                              {user.name}
+                            </span>
                             {isMe && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-200 text-zinc-700 font-semibold">
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700">
                                 나
                               </span>
                             )}
@@ -915,45 +1035,36 @@ export default function App() {
                         </div>
                       </div>
 
-                      <span className="text-xs font-semibold text-zinc-500">
-                        {items.length > 0 ? `${doneCount}/${items.length}` : '일정 없음'}
+                      <span className="text-xs font-medium text-zinc-400">
+                        {doneCount}/{items.length} 완료
                       </span>
                     </div>
 
                     {items.length === 0 ? (
-                      <p className="text-xs text-zinc-400 py-2 pl-1">
-                        이 날 등록된 할 일이 없어요.
-                      </p>
+                      <p className="text-xs text-zinc-400 py-2">등록된 할 일이 없습니다.</p>
                     ) : (
                       <ul className="space-y-1.5">
                         {items.map((item) => (
-                          <li key={item.id} className="flex items-center gap-2.5 py-1">
-                            {isMe ? (
-                              <button
-                                onClick={() => toggleTodo(item)}
-                                className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
-                                  item.is_done
-                                    ? 'bg-zinc-900 border-zinc-900 text-white'
-                                    : 'border-zinc-300 bg-white'
-                                }`}
-                              >
-                                {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
-                              </button>
-                            ) : (
-                              <span
-                                className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
-                                  item.is_done
-                                    ? 'bg-zinc-400 border-zinc-400 text-white'
-                                    : 'border-zinc-300 bg-white'
-                                }`}
-                              >
-                                {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
-                              </span>
-                            )}
-
+                          <li
+                            key={item.id}
+                            className="flex items-center gap-2.5 text-sm py-1"
+                          >
+                            <button
+                              disabled={!isMe}
+                              onClick={() => isMe && toggleTodo(item)}
+                              className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                item.is_done
+                                  ? 'bg-zinc-900 border-zinc-900 text-white'
+                                  : 'border-zinc-300 bg-white'
+                              } ${!isMe ? 'cursor-default' : 'cursor-pointer'}`}
+                            >
+                              {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
+                            </button>
                             <span
-                              className={`text-xs ${
-                                item.is_done ? 'line-through text-zinc-400' : 'text-zinc-700'
+                              className={`truncate ${
+                                item.is_done
+                                  ? 'line-through text-zinc-400'
+                                  : 'text-zinc-700'
                               }`}
                             >
                               {item.title}
@@ -965,28 +1076,20 @@ export default function App() {
                   </div>
                 );
               })}
-
-              {followingIds.length === 0 && (
-                <div className="p-4 rounded-2xl bg-stone-50 border border-dashed border-stone-200 text-center space-y-2">
-                  <p className="text-xs text-zinc-500">
-                    아직 팔로우한 친구가 없습니다.
-                  </p>
-                  <button
-                    onClick={() => setShowFriendModal(true)}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 transition"
-                  >
-                    + 친구 찾아서 팔로우하기
-                  </button>
-                </div>
-              )}
             </div>
           )}
         </main>
 
-        {/* 모달 1: 다른 날 또 하기 날짜 선택 */}
+        {/* 다른 날 또 하기 모달 */}
         {copyModalTodo && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center p-5 z-40">
-            <div className="bg-white rounded-2xl p-5 w-full max-w-xs shadow-xl space-y-4">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setCopyModalTodo(null)}
+          >
+            <div
+              className="bg-white rounded-2xl w-full max-w-xs p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-zinc-900">다른 날 또 하기</h3>
                 <button
@@ -996,123 +1099,119 @@ export default function App() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-zinc-500 bg-stone-100 p-2.5 rounded-lg truncate">
-                "{copyModalTodo.title}"
-              </p>
-              <div>
-                <label className="block text-xs font-medium text-zinc-600 mb-1.5">
-                  복제할 날짜 선택
-                </label>
-                <input
-                  type="date"
-                  value={customTargetDate}
-                  onChange={(e) => setCustomTargetDate(e.target.value)}
-                  className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-900"
-                />
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button
-                  onClick={() => setCopyModalTodo(null)}
-                  className="flex-1 py-2 text-xs font-semibold rounded-xl bg-stone-100 text-zinc-600 hover:bg-stone-200"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={confirmCopyToOtherDay}
-                  className="flex-1 py-2 text-xs font-semibold rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
-                >
-                  이 날에 추가
-                </button>
-              </div>
+              <p className="text-xs text-zinc-500 truncate">"{copyModalTodo.title}"</p>
+              <input
+                type="date"
+                value={customTargetDate}
+                onChange={(e) => setCustomTargetDate(e.target.value)}
+                className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-900"
+              />
+              <button
+                onClick={confirmCopyToOtherDay}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+              >
+                선택한 날짜에 추가
+              </button>
             </div>
           </div>
         )}
 
-        {/* 모달 2: 실제 가입자 검색 & 팔로우 관리 */}
+        {/* 친구 찾기 모달 (검색어 입력 시에만 목록 노출) */}
         {showFriendModal && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center p-5 z-40">
-            <div className="bg-white rounded-2xl p-5 w-full max-w-xs shadow-xl space-y-4">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setShowFriendModal(false)}
+          >
+            <div
+              className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-zinc-900">친구 찾기 & 팔로우</h3>
+                <h3 className="text-base font-bold text-zinc-900">친구 찾기</h3>
                 <button
                   onClick={() => setShowFriendModal(false)}
-                  className="text-zinc-400 hover:text-zinc-700"
+                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  autoFocus
                   value={friendSearchQuery}
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
-                  placeholder="닉네임 또는 @아이디 검색..."
-                  className="w-full text-xs bg-stone-100 rounded-xl pl-8 pr-3 py-2 outline-none focus:bg-white focus:border focus:border-zinc-300"
+                  placeholder="닉네임 또는 @아이디로 검색..."
+                  className="w-full text-sm bg-stone-100 rounded-xl pl-9 pr-3.5 py-2.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
                 />
               </div>
 
-              {searchableUsers.length === 0 ? (
-                <p className="text-xs text-zinc-400 text-center py-6">
-                  아직 가입한 다른 친구가 없어요.
-                  <br />
-                  친구에게 앱 주소를 공유해 가입시켜 보세요!
-                </p>
-              ) : (
-                <ul className="space-y-2.5 max-h-60 overflow-y-auto">
-                  {searchableUsers.map((friend) => {
-                    const isFollowing = followingIds.includes(friend.id);
-                    return (
-                      <li key={friend.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                              friend.color || 'bg-zinc-800 text-white'
+              <div className="min-h-[140px] max-h-64 overflow-y-auto">
+                {!friendSearchQuery.trim() ? (
+                  <div className="py-10 text-center text-xs text-zinc-400 space-y-1">
+                    <p>친구의 닉네임이나 @아이디를 입력해 주세요.</p>
+                    <p className="text-zinc-300">검색어와 일치하는 사용자만 표시됩니다.</p>
+                  </div>
+                ) : searchableUsers.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-zinc-400">
+                    일치하는 친구를 찾을 수 없어요.
+                  </div>
+                ) : (
+                  <ul className="space-y-2">
+                    {searchableUsers.map((user) => {
+                      const isFollowing = followingIds.includes(user.id);
+                      return (
+                        <li
+                          key={user.id}
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-zinc-900">
+                                {user.name}
+                              </p>
+                              <p className="text-xs text-zinc-400">{user.handle}</p>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => toggleFollow(user.id)}
+                            className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                              isFollowing
+                                ? 'bg-stone-200 text-zinc-700 hover:bg-stone-300'
+                                : 'bg-zinc-900 text-white hover:bg-zinc-800'
                             }`}
                           >
-                            {friend.name[0]}
-                          </div>
-                          <div className="truncate">
-                            <p className="text-xs font-bold text-zinc-800 truncate">
-                              {friend.name}
-                            </p>
-                            <p className="text-[11px] text-zinc-400 truncate">
-                              {friend.handle}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => toggleFollow(friend.id)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 transition shrink-0 ${
-                            isFollowing
-                              ? 'bg-stone-100 text-zinc-700 hover:bg-stone-200'
-                              : 'bg-zinc-900 text-white hover:bg-zinc-800'
-                          }`}
-                        >
-                          {isFollowing ? (
-                            <>
-                              <UserCheck className="w-3 h-3" /> 팔로잉
-                            </>
-                          ) : (
-                            <>
-                              <UserPlus className="w-3 h-3" /> 팔로우
-                            </>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                            {isFollowing ? (
+                              <>
+                                <UserCheck className="w-3.5 h-3.5" />
+                                팔로잉
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus className="w-3.5 h-3.5" />
+                                팔로우
+                              </>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        {/* 하단 알림 토스트 */}
+        {/* 토스트 메시지 */}
         {toastMessage && (
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-1.5 whitespace-nowrap z-50">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50">
             {toastMessage}
           </div>
         )}
