@@ -562,7 +562,9 @@ export default function App() {
           <div className="space-y-1.5 text-center">
             <div className="inline-flex items-center gap-2 justify-center">
               <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-              <h1 className="text-xl font-bold tracking-tight">mono todo</h1>
+              <h1 className="text-xl font-bold tracking-tight whitespace-nowrap">
+                mono todo
+              </h1>
               <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500">
                 mntd
               </span>
@@ -654,37 +656,41 @@ export default function App() {
         
         {/* 상단 헤더 & 뷰 모드 스위처 */}
         <header className="px-5 pt-6 pb-3 bg-white sticky top-0 z-20 border-b border-stone-100">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-              <h1 className="text-lg font-bold tracking-tight text-zinc-900">mono todo</h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 shrink-0" />
+              <h1 className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">
+                mono todo
+              </h1>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500 shrink-0">
                 mntd
               </span>
               {myProfile && (
-                <span className="text-[11px] text-zinc-400 font-medium ml-0.5">
+                <span className="text-[11px] text-zinc-400 font-medium truncate ml-0.5">
                   {myProfile.handle}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {viewMode === 'together' && (
                 <button
                   onClick={() => {
                     setFriendSearchQuery('');
                     setShowFriendModal(true);
                   }}
-                  className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-zinc-700 transition"
+                  title="친구 찾기"
+                  aria-label="친구 찾기"
+                  className="p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-zinc-700 transition shrink-0"
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  친구 찾기
+                  <UserPlus className="w-4 h-4" />
                 </button>
               )}
               <button
                 onClick={handleLogout}
                 title="로그아웃"
-                className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition"
+                aria-label="로그아웃"
+                className="p-2 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition shrink-0"
               >
                 <LogOut className="w-4 h-4" />
               </button>
