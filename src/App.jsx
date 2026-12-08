@@ -9,6 +9,7 @@ import {
   Calendar as CalendarIcon,
   Users,
   Lock,
+  Unlock,
   Copy,
   ArrowRight,
   Trash2,
@@ -542,6 +543,7 @@ export default function App() {
         date: selectedDate,
         title,
         is_done: false,
+        is_private: false,
         position: maxPos,
       })
       .select()
@@ -555,6 +557,38 @@ export default function App() {
     if (data) {
       setTodos((prev) =>
         prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
+    }
+  };
+
+  // 나만 보기(비공개) 토글
+  const togglePrivate = async (todo) => {
+    const nextPrivate = !todo.is_private;
+    setOpenMenuId(null);
+
+    setTodos((prev) =>
+      prev.map((item) =>
+        item.id === todo.id ? { ...item, is_private: nextPrivate } : item
+      )
+    );
+
+    const { error } = await supabase
+      .from('todos')
+      .update({ is_private: nextPrivate })
+      .eq('id', todo.id);
+
+    if (error) {
+      setTodos((prev) =>
+        prev.map((item) =>
+          item.id === todo.id ? { ...item, is_private: todo.is_private } : item
+        )
+      );
+      showToast('설정 변경에 실패했어요: ' + error.message);
+    } else {
+      showToast(
+        nextPrivate
+          ? '나만 보기로 설정했어요. 함께 보기에 표시되지 않아요.'
+          : '나만 보기를 해제했어요.'
       );
     }
   };
@@ -685,6 +719,7 @@ export default function App() {
         date: nextDay,
         title: todo.title,
         is_done: false,
+        is_private: Boolean(todo.is_private),
         position: 999,
       })
       .select()
@@ -709,6 +744,7 @@ export default function App() {
     if (!copyModalTodo || !customTargetDate) return;
     const targetDate = customTargetDate;
     const title = copyModalTodo.title;
+    const isPrivate = Boolean(copyModalTodo.is_private);
     setCopyModalTodo(null);
 
     const { data, error } = await supabase
@@ -718,6 +754,7 @@ export default function App() {
         date: targetDate,
         title,
         is_done: false,
+        is_private: isPrivate,
         position: 999,
       })
       .select()
@@ -878,7 +915,7 @@ export default function App() {
     return days;
   }, [currentMonth]);
 
-  // 함께 보기 피드 데이터 (나 + 그날 할 일이나 곡을 기록한 승인된 친구만 노출)
+  // 함께 보기 피드 데이터 (나 + 그날 공개된 할 일이나 곡을 기록한 승인된 친구만 노출, 나만 보기 항목 제외)
   const togetherFeed = useMemo(() => {
     if (!myProfile) return [];
     const followedFriends = allProfiles.filter((p) =>
@@ -886,13 +923,13 @@ export default function App() {
     );
 
     const activeFriends = followedFriends.filter((friend) => {
-      const hasTodos = todos.some(
-        (t) => t.user_id === friend.id && t.date === selectedDate
+      const hasPublicTodos = todos.some(
+        (t) => t.user_id === friend.id && t.date === selectedDate && !t.is_private
       );
       const hasSong = dailySongs.some(
         (s) => s.user_id === friend.id && s.date === selectedDate
       );
-      return hasTodos || hasSong;
+      return hasPublicTodos || hasSong;
     });
 
     const activeUsers = [myProfile, ...activeFriends];
@@ -904,7 +941,12 @@ export default function App() {
           (s) => s.user_id === user.id && s.date === selectedDate
         ) || null,
       items: sortTodos(
-        todos.filter((t) => t.user_id === user.id && t.date === selectedDate)
+        todos.filter(
+          (t) =>
+            t.user_id === user.id &&
+            t.date === selectedDate &&
+            !t.is_private
+        )
       ),
     }));
   }, [
@@ -1441,6 +1483,14 @@ export default function App() {
                               >
                                 {todo.title}
                               </span>
+                              {todo.is_private && (
+                                <span
+                                  title="나만 보기 (함께 보기에 표시되지 않음)"
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-stone-200/80 text-zinc-500 shrink-0"
+                                >
+                                  <Lock className="w-2.5 h-2.5" />
+                                </span>
+                              )}
                             </div>
 
                             <div className="relative" onClick={(e) => e.stopPropagation()}>
@@ -1459,6 +1509,22 @@ export default function App() {
                                   >
                                     <Pencil className="w-3.5 h-3.5 text-zinc-500" />
                                     수정하기
+                                  </button>
+                                  <button
+                                    onClick={() => togglePrivate(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                  >
+                                    {todo.is_private ? (
+                                      <>
+                                        <Unlock className="w-3.5 h-3.5 text-zinc-500" />
+                                        나만 보기 해제
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="w-3.5 h-3.5 text-zinc-500" />
+                                        나만 보기
+                                      </>
+                                    )}
                                   </button>
                                   <button
                                     onClick={() => repeatTomorrow(todo)}
@@ -1501,7 +1567,7 @@ export default function App() {
               )}
             </div>
           ) : (
-            /* VIEW 2: 함께 보기 모드 (나 + 그날 할 일/노래가 있는 친구만 표시) */
+            /* VIEW 2: 함께 보기 모드 (나 + 그날 공개된 할 일/노래가 있는 친구만 표시, 나만 보기 항목 제외) */
             <div className="space-y-4">
               {togetherFeed.map(({ user, song, items }) => {
                 const isMe = user.id === myUserId;
