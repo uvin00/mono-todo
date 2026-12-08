@@ -57,41 +57,30 @@ const sortTodos = (list) => {
   });
 };
 
-// iTunes Search API JSONP 호출 헬퍼 (브라우저 CORS 차단 우회)
-const searchItunesSongs = (term) => {
-  return new Promise((resolve, reject) => {
-    const callbackName = `itunes_cb_${Date.now()}_${Math.floor(
-      Math.random() * 10000
-    )}`;
-    const script = document.createElement('script');
+// iTunes 곡 검색 헬퍼 (배포 환경에서는 Vercel 서버 프록시 사용)
+const searchItunesSongs = async (term) => {
+  const encoded = encodeURIComponent(term);
 
-    const cleanup = () => {
-      delete window[callbackName];
-      if (script.parentNode) script.parentNode.removeChild(script);
-    };
+  // 1. Vercel 배포 서버(/api/songs) 우선 호출
+  try {
+    const res = await fetch(`/api/songs?term=${encoded}`);
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        return data.results || [];
+      }
+    }
+  } catch {
+    // 로컬 개발 환경(npm run dev)에서는 /api/songs가 없으므로 아래 fallback 실행
+  }
 
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('검색 시간 초과'));
-    }, 6000);
-
-    window[callbackName] = (data) => {
-      clearTimeout(timer);
-      cleanup();
-      resolve(data?.results || []);
-    };
-
-    script.onerror = () => {
-      clearTimeout(timer);
-      cleanup();
-      reject(new Error('검색 요청 실패'));
-    };
-
-    script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(
-      term
-    )}&entity=song&limit=15&country=KR&callback=${callbackName}`;
-    document.body.appendChild(script);
-  });
+  // 2. 로컬 개발 환경용 fallback
+  const directRes = await fetch(
+    `https://itunes.apple.com/search?term=${encoded}&entity=song&limit=15&country=KR`
+  );
+  const directData = await directRes.json();
+  return directData.results || [];
 };
 
 export default function App() {
@@ -309,7 +298,7 @@ export default function App() {
     };
   }, [session]);
 
-  // iTunes Search API 곡 검색 (JSONP 방식, 입력 후 0.35초 디바운스)
+  // iTunes Search API 곡 검색 (입력 후 0.35초 디바운스)
   useEffect(() => {
     if (!showSongModal) return;
     const trimmed = songQuery.trim();
