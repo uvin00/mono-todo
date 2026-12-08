@@ -22,6 +22,7 @@ import {
   Search,
   Loader2,
   GripVertical,
+  Music,
 } from 'lucide-react';
 
 // 날짜 포맷 헬퍼 (YYYY-MM-DD)
@@ -72,11 +73,10 @@ export default function App() {
   // 앱 데이터 상태
   const [myProfile, setMyProfile] = useState(null);
   const [allProfiles, setAllProfiles] = useState([]);
-  // 내가 보낸 팔로우 목록: [{ following_id, status, is_read }]
   const [outgoingFollows, setOutgoingFollows] = useState([]);
-  // 나에게 들어온 대기 중(pending) 팔로우 요청: [{ follower_id, status, created_at }]
   const [incomingRequests, setIncomingRequests] = useState([]);
   const [todos, setTodos] = useState([]);
+  const [dailySongs, setDailySongs] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   // UI 상태
@@ -110,6 +110,13 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [editNicknameInput, setEditNicknameInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // 오늘의 한 곡 검색 모달 상태
+  const [showSongModal, setShowSongModal] = useState(false);
+  const [songQuery, setSongQuery] = useState('');
+  const [songResults, setSongResults] = useState([]);
+  const [searchingSongs, setSearchingSongs] = useState(false);
+  const [savingSong, setSavingSong] = useState(false);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -151,11 +158,12 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. 로그인 시 프로필, 투두, 팔로우 데이터 불러오기 + 실시간 동기화 구독
+  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 팔로우 데이터 불러오기 + 실시간 동기화 구독
   useEffect(() => {
     if (!session?.user) {
       setMyProfile(null);
       setTodos([]);
+      setDailySongs([]);
       setOutgoingFollows([]);
       setIncomingRequests([]);
       return;
@@ -179,15 +187,17 @@ export default function App() {
 
         await refreshFollows(userId);
 
-        const { data: todosData } = await supabase
-          .from('todos')
-          .select('*')
-          .order('position', { ascending: true })
-          .order('created_at', { ascending: true });
+        const [{ data: todosData }, { data: songsData }] = await Promise.all([
+          supabase
+            .from('todos')
+            .select('*')
+            .order('position', { ascending: true })
+            .order('created_at', { ascending: true }),
+          supabase.from('daily_songs').select('*'),
+        ]);
 
-        if (todosData) {
-          setTodos(sortTodos(todosData));
-        }
+        if (todosData) setTodos(sortTodos(todosData));
+        if (songsData) setDailySongs(songsData);
       } finally {
         setDataLoading(false);
       }
@@ -219,6 +229,30 @@ export default function App() {
       )
       .subscribe();
 
+    // 하루 한 곡 실시간 구독
+    const songsChannel = supabase
+      .channel('realtime-daily-songs')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'daily_songs' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            setDailySongs((prev) =>
+              prev.some((s) => s.id === payload.new.id)
+                ? prev
+                : [...prev, payload.new]
+            );
+          } else if (payload.eventType === 'UPDATE') {
+            setDailySongs((prev) =>
+              prev.map((s) => (s.id === payload.new.id ? payload.new : s))
+            );
+          } else if (payload.eventType === 'DELETE') {
+            setDailySongs((prev) => prev.filter((s) => s.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
     // 팔로우 요청/승인 실시간 구독
     const followsChannel = supabase
       .channel('realtime-follows')
@@ -233,9 +267,39 @@ export default function App() {
 
     return () => {
       supabase.removeChannel(todosChannel);
+      supabase.removeChannel(songsChannel);
       supabase.removeChannel(followsChannel);
     };
   }, [session]);
+
+  // iTunes Search API 곡 검색 (입력 후 0.35초 디바운스)
+  useEffect(() => {
+    if (!showSongModal) return;
+    const trimmed = songQuery.trim();
+    if (!trimmed) {
+      setSongResults([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setSearchingSongs(true);
+      try {
+        const res = await fetch(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(
+            trimmed
+          )}&entity=song&limit=15&country=KR`
+        );
+        const json = await res.json();
+        setSongResults(json.results || []);
+      } catch {
+        setSongResults([]);
+      } finally {
+        setSearchingSongs(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [songQuery, showSongModal]);
 
   // 회원가입 / 로그인 처리
   const handleAuth = async (e) => {
@@ -312,6 +376,70 @@ export default function App() {
 
   const myUserId = session?.user?.id;
 
+  // 선택된 날짜의 내 오늘의 한 곡
+  const mySongForDate = useMemo(
+    () =>
+      dailySongs.find(
+        (s) => s.user_id === myUserId && s.date === selectedDate
+      ) || null,
+    [dailySongs, myUserId, selectedDate]
+  );
+
+  // 오늘의 한 곡 저장 / 변경
+  const handleSelectSong = async (track) => {
+    if (!myUserId || savingSong) return;
+    setSavingSong(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('daily_songs')
+        .upsert(
+          {
+            user_id: myUserId,
+            date: selectedDate,
+            track_name: track.trackName,
+            artist_name: track.artistName,
+          },
+          { onConflict: 'user_id,date' }
+        )
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        setDailySongs((prev) => {
+          const exists = prev.some((s) => s.id === data.id);
+          return exists
+            ? prev.map((s) => (s.id === data.id ? data : s))
+            : [...prev, data];
+        });
+      }
+
+      setShowSongModal(false);
+      setSongQuery('');
+      setSongResults([]);
+      showToast('오늘의 한 곡이 등록되었어요.');
+    } catch (err) {
+      showToast('곡 저장에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setSavingSong(false);
+    }
+  };
+
+  // 오늘의 한 곡 삭제
+  const handleDeleteSong = async (songId) => {
+    setDailySongs((prev) => prev.filter((s) => s.id !== songId));
+    setShowSongModal(false);
+
+    const { error } = await supabase
+      .from('daily_songs')
+      .delete()
+      .eq('id', songId);
+
+    if (!error) showToast('등록된 곡을 삭제했어요.');
+  };
+
   // 승인 완료('accepted')된 친구 ID 목록
   const acceptedFollowingIds = useMemo(
     () =>
@@ -330,7 +458,7 @@ export default function App() {
     [outgoingFollows]
   );
 
-  // 전체 읽지 않은 알림 총 개수 (받은 팔로우 신청 + 내 요청 수락됨 알림)
+  // 전체 읽지 않은 알림 총 개수
   const totalUnreadNotifications =
     incomingRequests.length + unreadAcceptedFollows.length;
 
@@ -693,7 +821,7 @@ export default function App() {
     return days;
   }, [currentMonth]);
 
-  // 함께 보기 피드 데이터 (나 + 승인된 친구들만 표시)
+  // 함께 보기 피드 데이터 (나 + 승인된 친구들 + 각자의 오늘의 한 곡 포함)
   const togetherFeed = useMemo(() => {
     if (!myProfile) return [];
     const followedFriends = allProfiles.filter((p) =>
@@ -703,11 +831,22 @@ export default function App() {
 
     return activeUsers.map((user) => ({
       user,
+      song:
+        dailySongs.find(
+          (s) => s.user_id === user.id && s.date === selectedDate
+        ) || null,
       items: sortTodos(
         todos.filter((t) => t.user_id === user.id && t.date === selectedDate)
       ),
     }));
-  }, [myProfile, allProfiles, acceptedFollowingIds, todos, selectedDate]);
+  }, [
+    myProfile,
+    allProfiles,
+    acceptedFollowingIds,
+    dailySongs,
+    todos,
+    selectedDate,
+  ]);
 
   // '@'만 입력했는지 여부 체크용 정제 키워드
   const cleanedSearchKeyword = useMemo(
@@ -726,7 +865,6 @@ export default function App() {
         const cleanHandle = (p.handle || '').replace(/^@+/, '').toLowerCase();
         const cleanName = (p.name || '').toLowerCase();
 
-        // '@'로 시작해서 검색하면 아이디 앞글자 일치만 검사, 아니면 닉네임 또는 아이디 앞글자 일치 검사
         if (isHandleOnlySearch) {
           return cleanHandle.startsWith(cleanedSearchKeyword);
         }
@@ -1068,20 +1206,61 @@ export default function App() {
 
         {/* 메인 콘텐츠 영역 */}
         <main className="flex-1 px-5 py-5 overflow-y-auto space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-zinc-900">
+          {/* 날짜 헤더 라인: 왼쪽 날짜 / 가운데 오늘의 한 곡(내 일정일 때) / 오른쪽 완료 카운트 */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
               {formatKoreanDate(selectedDate)}
               {selectedDate === todayStr && (
-                <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-900 text-white align-middle">
+                <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-zinc-900 text-white align-middle">
                   TODAY
                 </span>
               )}
             </h2>
 
             {viewMode === 'mine' && (
-              <span className="text-xs text-zinc-400 font-medium">
-                {myTodosForDate.filter((t) => t.is_done).length} / {myTodosForDate.length} 완료
-              </span>
+              <>
+                {/* 가운데 빈 공간: 오늘의 한 곡 추가 버튼 또는 한 줄 말줄임 곡 배지 */}
+                <div className="flex-1 min-w-0 flex justify-center">
+                  {mySongForDate ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSongQuery('');
+                        setSongResults([]);
+                        setShowSongModal(true);
+                      }}
+                      title={`${mySongForDate.track_name} - ${mySongForDate.artist_name}`}
+                      className="max-w-full inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-zinc-700 text-[11px] font-medium transition"
+                    >
+                      <Music className="w-3 h-3 text-zinc-500 shrink-0" />
+                      <span className="truncate whitespace-nowrap">
+                        {mySongForDate.track_name}
+                        <span className="text-zinc-400">
+                          {' '}
+                          · {mySongForDate.artist_name}
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSongQuery('');
+                        setSongResults([]);
+                        setShowSongModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-stone-300 hover:border-zinc-400 text-zinc-400 hover:text-zinc-700 text-[11px] font-medium transition whitespace-nowrap"
+                    >
+                      <Music className="w-3 h-3 shrink-0" />
+                      <span>오늘의 곡 추가</span>
+                    </button>
+                  )}
+                </div>
+
+                <span className="text-xs text-zinc-400 font-medium shrink-0 whitespace-nowrap">
+                  {myTodosForDate.filter((t) => t.is_done).length} / {myTodosForDate.length} 완료
+                </span>
+              </>
             )}
           </div>
 
@@ -1257,7 +1436,7 @@ export default function App() {
           ) : (
             /* VIEW 2: 함께 보기 모드 */
             <div className="space-y-4">
-              {togetherFeed.map(({ user, items }) => {
+              {togetherFeed.map(({ user, song, items }) => {
                 const isMe = user.id === myUserId;
                 const doneCount = items.filter((i) => i.is_done).length;
 
@@ -1303,10 +1482,26 @@ export default function App() {
                       </span>
                     </div>
 
-                    {items.length === 0 ? (
+                    {!song && items.length === 0 ? (
                       <p className="text-xs text-zinc-400 py-2">등록된 할 일이 없습니다.</p>
                     ) : (
                       <ul className="space-y-1.5">
+                        {/* 음악이 등록된 경우에만 맨 위에 표시 (배경색 없이 체크박스 자리만 음표 아이콘) */}
+                        {song && (
+                          <li className="flex items-center gap-2.5 text-sm py-1">
+                            <span className="w-4 h-4 flex items-center justify-center shrink-0 text-zinc-500">
+                              <Music className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="truncate text-zinc-700">
+                              {song.track_name}
+                              <span className="text-zinc-400">
+                                {' '}
+                                · {song.artist_name}
+                              </span>
+                            </span>
+                          </li>
+                        )}
+
                         {items.map((item) => (
                           <li
                             key={item.id}
@@ -1342,6 +1537,114 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* 오늘의 한 곡 검색 / 상세 확인 / 수정 / 삭제 모달 */}
+        {showSongModal && (
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setShowSongModal(false)}
+          >
+            <div
+              className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Music className="w-4 h-4 text-zinc-900" />
+                  <h3 className="text-base font-bold text-zinc-900">
+                    {formatKoreanDate(selectedDate)}의 한 곡
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowSongModal(false)}
+                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 이미 등록된 곡이 있는 경우 전체 곡 제목/가수 표시 & 삭제 버튼 */}
+              {mySongForDate && (
+                <div className="flex items-start justify-between p-3.5 rounded-2xl bg-stone-100 gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-zinc-400 font-medium mb-0.5">
+                      현재 등록된 곡
+                    </p>
+                    <p className="text-xs font-bold text-zinc-900 break-words">
+                      {mySongForDate.track_name}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 break-words mt-0.5">
+                      {mySongForDate.artist_name}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSong(mySongForDate.id)}
+                    className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 text-rose-500 text-xs font-semibold hover:bg-rose-50 transition shrink-0"
+                  >
+                    삭제
+                  </button>
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={songQuery}
+                  onChange={(e) => setSongQuery(e.target.value)}
+                  placeholder="노래 제목이나 가수 이름으로 검색..."
+                  className="w-full text-sm bg-stone-100 rounded-xl pl-9 pr-3.5 py-2.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
+                />
+              </div>
+
+              <div className="min-h-[160px] max-h-64 overflow-y-auto">
+                {searchingSongs ? (
+                  <div className="py-12 flex justify-center">
+                    <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+                  </div>
+                ) : !songQuery.trim() ? (
+                  <div className="py-12 text-center text-xs text-zinc-400 space-y-1">
+                    <p>오늘 기록하고 싶은 곡을 검색해 보세요.</p>
+                    <p className="text-zinc-300">
+                      선택하면 오늘의 곡으로 등록됩니다.
+                    </p>
+                  </div>
+                ) : songResults.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-zinc-400">
+                    검색 결과가 없어요. 다른 키워드로 찾아보세요.
+                  </div>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {songResults.map((track) => (
+                      <li key={track.trackId}>
+                        <button
+                          type="button"
+                          disabled={savingSong}
+                          onClick={() => handleSelectSong(track)}
+                          className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 text-left transition gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-zinc-900 truncate">
+                              {track.trackName}
+                            </p>
+                            <p className="text-xs text-zinc-400 truncate">
+                              {track.artistName}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 text-white shrink-0">
+                            선택
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 알림창 (받은 팔로우 신청 + 수락됨 알림) 모달 */}
         {showNotificationModal && (
@@ -1612,7 +1915,7 @@ export default function App() {
                       const followRecord = outgoingFollows.find(
                         (f) => f.following_id === user.id
                       );
-                      const status = followRecord?.status; // 'accepted' | 'pending' | undefined
+                      const status = followRecord?.status;
 
                       return (
                         <li
