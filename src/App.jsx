@@ -14,6 +14,8 @@ import {
   Trash2,
   UserPlus,
   UserCheck,
+  Clock,
+  Bell,
   X,
   Pencil,
   LogOut,
@@ -70,7 +72,10 @@ export default function App() {
   // 앱 데이터 상태
   const [myProfile, setMyProfile] = useState(null);
   const [allProfiles, setAllProfiles] = useState([]);
-  const [followingIds, setFollowingIds] = useState([]);
+  // 내가 보낸 팔로우 목록: [{ following_id, status }]
+  const [outgoingFollows, setOutgoingFollows] = useState([]);
+  // 나에게 들어온 대기 중(pending) 팔로우 요청: [{ follower_id, status, created_at }]
+  const [incomingRequests, setIncomingRequests] = useState([]);
   const [todos, setTodos] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
 
@@ -98,6 +103,7 @@ export default function App() {
   const [customTargetDate, setCustomTargetDate] = useState(tomorrowStr);
   const [showFriendModal, setShowFriendModal] = useState(false);
   const [friendSearchQuery, setFriendSearchQuery] = useState('');
+  const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   // 프로필(닉네임) 수정 모달 상태
@@ -108,6 +114,25 @@ export default function App() {
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 2400);
+  };
+
+  // 팔로우 데이터 새로고침 헬퍼
+  const refreshFollows = async (userId) => {
+    const [{ data: outData }, { data: inData }] = await Promise.all([
+      supabase
+        .from('follows')
+        .select('following_id, status')
+        .eq('follower_id', userId),
+      supabase
+        .from('follows')
+        .select('follower_id, status, created_at')
+        .eq('following_id', userId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (outData) setOutgoingFollows(outData);
+    if (inData) setIncomingRequests(inData);
   };
 
   // 1. 초기 세션 확인 및 로그인 상태 구독
@@ -131,7 +156,8 @@ export default function App() {
     if (!session?.user) {
       setMyProfile(null);
       setTodos([]);
-      setFollowingIds([]);
+      setOutgoingFollows([]);
+      setIncomingRequests([]);
       return;
     }
 
@@ -151,14 +177,7 @@ export default function App() {
           setMyProfile(me || null);
         }
 
-        const { data: followsData } = await supabase
-          .from('follows')
-          .select('following_id')
-          .eq('follower_id', userId);
-
-        if (followsData) {
-          setFollowingIds(followsData.map((f) => f.following_id));
-        }
+        await refreshFollows(userId);
 
         const { data: todosData } = await supabase
           .from('todos')
@@ -176,7 +195,8 @@ export default function App() {
 
     fetchAllData();
 
-    const channel = supabase
+    // 투두 실시간 구독
+    const todosChannel = supabase
       .channel('realtime-todos')
       .on(
         'postgres_changes',
@@ -199,8 +219,21 @@ export default function App() {
       )
       .subscribe();
 
+    // 팔로우 요청/승인 실시간 구독
+    const followsChannel = supabase
+      .channel('realtime-follows')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'follows' },
+        () => {
+          refreshFollows(userId);
+        }
+      )
+      .subscribe();
+
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(todosChannel);
+      supabase.removeChannel(followsChannel);
     };
   }, [session]);
 
@@ -264,7 +297,6 @@ export default function App() {
 
       if (error) throw error;
 
-      // 로컬 상태 즉시 반영
       setMyProfile((prev) => ({ ...prev, name: trimmedName }));
       setAllProfiles((prev) =>
         prev.map((p) => (p.id === myProfile.id ? { ...p, name: trimmedName } : p))
@@ -279,6 +311,15 @@ export default function App() {
   };
 
   const myUserId = session?.user?.id;
+
+  // 승인 완료('accepted')된 친구 ID 목록
+  const acceptedFollowingIds = useMemo(
+    () =>
+      outgoingFollows
+        .filter((f) => f.status === 'accepted')
+        .map((f) => f.following_id),
+    [outgoingFollows]
+  );
 
   // 선택된 날짜의 내 할 일 (position 순 정렬)
   const myTodosForDate = useMemo(
@@ -359,20 +400,17 @@ export default function App() {
     const [movedItem] = currentList.splice(fromIndex, 1);
     currentList.splice(toIndex, 0, movedItem);
 
-    // 새 순서 번호(position) 부여
     const updatedItems = currentList.map((item, idx) => ({
       ...item,
       position: idx,
     }));
 
-    // 화면 즉시 반영
     setTodos((prev) => {
       const updatedMap = new Map(updatedItems.map((item) => [item.id, item]));
       return sortTodos(prev.map((t) => updatedMap.get(t.id) || t));
     });
     setDraggedTodoId(null);
 
-    // Supabase DB에 변경된 순서 일괄 업데이트
     await Promise.all(
       updatedItems.map((item) =>
         supabase
@@ -519,25 +557,79 @@ export default function App() {
     if (!error) showToast(`${formatKoreanDate(nextDay)}로 미뤘어요.`);
   };
 
-  // 친구 팔로우 / 언팔로우 토글
-  const toggleFollow = async (targetUserId) => {
+  // 친구 팔로우 요청 / 요청 취소 / 언팔로우 토글
+  const handleFollowAction = async (targetUserId) => {
     const myId = session.user.id;
-    const isCurrentlyFollowing = followingIds.includes(targetUserId);
+    const existing = outgoingFollows.find((f) => f.following_id === targetUserId);
 
-    if (isCurrentlyFollowing) {
-      setFollowingIds((prev) => prev.filter((id) => id !== targetUserId));
+    if (existing) {
+      // 이미 요청됨(pending)이거나 팔로잉(accepted) 중이면 취소/해제
+      setOutgoingFollows((prev) =>
+        prev.filter((f) => f.following_id !== targetUserId)
+      );
       await supabase
         .from('follows')
         .delete()
         .eq('follower_id', myId)
         .eq('following_id', targetUserId);
-      showToast('팔로우를 취소했어요.');
+      showToast(
+        existing.status === 'pending'
+          ? '팔로우 요청을 취소했어요.'
+          : '팔로우를 취소했어요.'
+      );
     } else {
-      setFollowingIds((prev) => [...prev, targetUserId]);
-      await supabase
+      // 새로 팔로우 요청 보내기 ('pending')
+      setOutgoingFollows((prev) => [
+        ...prev,
+        { following_id: targetUserId, status: 'pending' },
+      ]);
+      const { error } = await supabase.from('follows').insert({
+        follower_id: myId,
+        following_id: targetUserId,
+        status: 'pending',
+      });
+      if (error) {
+        showToast('요청 전송에 실패했어요.');
+        refreshFollows(myId);
+      } else {
+        showToast('팔로우 요청을 보냈어요. 상대방이 수락하면 볼 수 있어요.');
+      }
+    }
+  };
+
+  // 나에게 온 팔로우 요청 수락 / 거절 처리
+  const handleRespondFollowRequest = async (followerId, accept) => {
+    const myId = session.user.id;
+    setIncomingRequests((prev) =>
+      prev.filter((r) => r.follower_id !== followerId)
+    );
+
+    if (accept) {
+      const { error } = await supabase
         .from('follows')
-        .insert({ follower_id: myId, following_id: targetUserId });
-      showToast('친구를 팔로우했어요.');
+        .update({ status: 'accepted' })
+        .eq('follower_id', followerId)
+        .eq('following_id', myId);
+
+      if (error) {
+        showToast('수락 처리에 실패했어요: ' + error.message);
+        refreshFollows(myId);
+      } else {
+        showToast('팔로우 요청을 수락했어요!');
+      }
+    } else {
+      const { error } = await supabase
+        .from('follows')
+        .delete()
+        .eq('follower_id', followerId)
+        .eq('following_id', myId);
+
+      if (error) {
+        showToast('거절 처리에 실패했어요.');
+        refreshFollows(myId);
+      } else {
+        showToast('팔로우 요청을 거절했어요.');
+      }
     }
   };
 
@@ -558,10 +650,12 @@ export default function App() {
     return days;
   }, [currentMonth]);
 
-  // 함께 보기 피드 데이터 (나 + 팔로우 중인 친구들)
+  // 함께 보기 피드 데이터 (나 + 승인된 친구들만 표시)
   const togetherFeed = useMemo(() => {
     if (!myProfile) return [];
-    const followedFriends = allProfiles.filter((p) => followingIds.includes(p.id));
+    const followedFriends = allProfiles.filter((p) =>
+      acceptedFollowingIds.includes(p.id)
+    );
     const activeUsers = [myProfile, ...followedFriends];
 
     return activeUsers.map((user) => ({
@@ -570,7 +664,7 @@ export default function App() {
         todos.filter((t) => t.user_id === user.id && t.date === selectedDate)
       ),
     }));
-  }, [myProfile, allProfiles, followingIds, todos, selectedDate]);
+  }, [myProfile, allProfiles, acceptedFollowingIds, todos, selectedDate]);
 
   // '@'만 입력했는지 여부 체크용 정제 키워드
   const cleanedSearchKeyword = useMemo(
@@ -592,6 +686,21 @@ export default function App() {
         );
       });
   }, [allProfiles, myUserId, cleanedSearchKeyword]);
+
+  // 나에게 요청 보낸 사람들의 프로필 매칭
+  const incomingRequestProfiles = useMemo(() => {
+    return incomingRequests.map((req) => {
+      const profile = allProfiles.find((p) => p.id === req.follower_id);
+      return {
+        ...req,
+        profile: profile || {
+          id: req.follower_id,
+          name: '알 수 없는 사용자',
+          handle: '@unknown',
+        },
+      };
+    });
+  }, [incomingRequests, allProfiles]);
 
   // 로딩 중 화면
   if (authLoading) {
@@ -726,7 +835,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               {viewMode === 'together' && (
                 <button
                   onClick={() => {
@@ -740,6 +849,25 @@ export default function App() {
                   <UserPlus className="w-4 h-4" />
                 </button>
               )}
+
+              {/* 알림창(팔로우 요청) 버튼 */}
+              <button
+                onClick={() => {
+                  if (myUserId) refreshFollows(myUserId);
+                  setShowNotificationModal(true);
+                }}
+                title="알림"
+                aria-label="알림"
+                className="relative p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-stone-100 transition shrink-0"
+              >
+                <Bell className="w-4 h-4" />
+                {incomingRequests.length > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                    {incomingRequests.length}
+                  </span>
+                )}
+              </button>
+
               <button
                 onClick={handleLogout}
                 title="로그아웃"
@@ -773,7 +901,7 @@ export default function App() {
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              함께 보기 ({followingIds.length + 1})
+              함께 보기 ({acceptedFollowingIds.length + 1})
             </button>
           </div>
         </header>
@@ -1150,6 +1278,92 @@ export default function App() {
           )}
         </main>
 
+        {/* 알림창 (받은 팔로우 신청) 모달 */}
+        {showNotificationModal && (
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setShowNotificationModal(false)}
+          >
+            <div
+              className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-zinc-900">알림</h3>
+                  {incomingRequestProfiles.length > 0 && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-500">
+                      {incomingRequestProfiles.length}
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setShowNotificationModal(false)}
+                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="min-h-[140px] max-h-72 overflow-y-auto">
+                {incomingRequestProfiles.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-zinc-400 space-y-1">
+                    <p>새로운 팔로우 신청이 없어요.</p>
+                    <p className="text-zinc-300">
+                      친구가 팔로우를 신청하면 이곳에서 수락할 수 있어요.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {incomingRequestProfiles.map(({ follower_id, profile }) => (
+                      <li
+                        key={follower_id}
+                        className="p-3 rounded-2xl bg-stone-50 border border-stone-100 space-y-2.5"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                            {profile.name?.[0] || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-700 leading-snug">
+                              <span className="font-bold text-zinc-900">
+                                {profile.name}
+                              </span>
+                              <span className="text-zinc-400 ml-1">
+                                ({profile.handle})
+                              </span>
+                              님이 팔로우를 신청했어요.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            onClick={() =>
+                              handleRespondFollowRequest(follower_id, true)
+                            }
+                            className="py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+                          >
+                            수락
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleRespondFollowRequest(follower_id, false)
+                            }
+                            className="py-1.5 rounded-xl bg-stone-200/80 text-zinc-700 text-xs font-semibold hover:bg-stone-300 transition"
+                          >
+                            거절
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 닉네임 수정 모달 */}
         {showProfileModal && myProfile && (
           <div
@@ -1284,7 +1498,11 @@ export default function App() {
                 ) : (
                   <ul className="space-y-2">
                     {searchableUsers.map((user) => {
-                      const isFollowing = followingIds.includes(user.id);
+                      const followRecord = outgoingFollows.find(
+                        (f) => f.following_id === user.id
+                      );
+                      const status = followRecord?.status; // 'accepted' | 'pending' | undefined
+
                       return (
                         <li
                           key={user.id}
@@ -1303,22 +1521,29 @@ export default function App() {
                           </div>
 
                           <button
-                            onClick={() => toggleFollow(user.id)}
+                            onClick={() => handleFollowAction(user.id)}
                             className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                              isFollowing
+                              status === 'accepted'
                                 ? 'bg-stone-200 text-zinc-700 hover:bg-stone-300'
+                                : status === 'pending'
+                                ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
                                 : 'bg-zinc-900 text-white hover:bg-zinc-800'
                             }`}
                           >
-                            {isFollowing ? (
+                            {status === 'accepted' ? (
                               <>
                                 <UserCheck className="w-3.5 h-3.5" />
                                 팔로잉
                               </>
+                            ) : status === 'pending' ? (
+                              <>
+                                <Clock className="w-3.5 h-3.5" />
+                                요청됨
+                              </>
                             ) : (
                               <>
                                 <UserPlus className="w-3.5 h-3.5" />
-                                팔로우
+                                팔로우 요청
                               </>
                             )}
                           </button>
