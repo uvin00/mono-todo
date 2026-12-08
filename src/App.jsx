@@ -57,6 +57,43 @@ const sortTodos = (list) => {
   });
 };
 
+// iTunes Search API JSONP 호출 헬퍼 (브라우저 CORS 차단 우회)
+const searchItunesSongs = (term) => {
+  return new Promise((resolve, reject) => {
+    const callbackName = `itunes_cb_${Date.now()}_${Math.floor(
+      Math.random() * 10000
+    )}`;
+    const script = document.createElement('script');
+
+    const cleanup = () => {
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('검색 시간 초과'));
+    }, 6000);
+
+    window[callbackName] = (data) => {
+      clearTimeout(timer);
+      cleanup();
+      resolve(data?.results || []);
+    };
+
+    script.onerror = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('검색 요청 실패'));
+    };
+
+    script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(
+      term
+    )}&entity=song&limit=15&country=KR&callback=${callbackName}`;
+    document.body.appendChild(script);
+  });
+};
+
 export default function App() {
   const todayStr = useMemo(() => formatDateKey(new Date()), []);
   const tomorrowStr = useMemo(() => addDays(todayStr, 1), [todayStr]);
@@ -272,7 +309,7 @@ export default function App() {
     };
   }, [session]);
 
-  // iTunes Search API 곡 검색 (입력 후 0.35초 디바운스)
+  // iTunes Search API 곡 검색 (JSONP 방식, 입력 후 0.35초 디바운스)
   useEffect(() => {
     if (!showSongModal) return;
     const trimmed = songQuery.trim();
@@ -281,24 +318,23 @@ export default function App() {
       return;
     }
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setSearchingSongs(true);
       try {
-        const res = await fetch(
-          `https://itunes.apple.com/search?term=${encodeURIComponent(
-            trimmed
-          )}&entity=song&limit=15&country=KR`
-        );
-        const json = await res.json();
-        setSongResults(json.results || []);
+        const results = await searchItunesSongs(trimmed);
+        if (!cancelled) setSongResults(results);
       } catch {
-        setSongResults([]);
+        if (!cancelled) setSongResults([]);
       } finally {
-        setSearchingSongs(false);
+        if (!cancelled) setSearchingSongs(false);
       }
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [songQuery, showSongModal]);
 
   // 회원가입 / 로그인 처리
