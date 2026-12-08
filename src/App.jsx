@@ -72,7 +72,7 @@ export default function App() {
   // 앱 데이터 상태
   const [myProfile, setMyProfile] = useState(null);
   const [allProfiles, setAllProfiles] = useState([]);
-  // 내가 보낸 팔로우 목록: [{ following_id, status }]
+  // 내가 보낸 팔로우 목록: [{ following_id, status, is_read }]
   const [outgoingFollows, setOutgoingFollows] = useState([]);
   // 나에게 들어온 대기 중(pending) 팔로우 요청: [{ follower_id, status, created_at }]
   const [incomingRequests, setIncomingRequests] = useState([]);
@@ -121,7 +121,7 @@ export default function App() {
     const [{ data: outData }, { data: inData }] = await Promise.all([
       supabase
         .from('follows')
-        .select('following_id, status')
+        .select('following_id, status, is_read')
         .eq('follower_id', userId),
       supabase
         .from('follows')
@@ -320,6 +320,19 @@ export default function App() {
         .map((f) => f.following_id),
     [outgoingFollows]
   );
+
+  // 내가 보낸 요청 중 상대방이 '수락(accepted)'했지만 아직 내가 확인(is_read)하지 않은 알림 목록
+  const unreadAcceptedFollows = useMemo(
+    () =>
+      outgoingFollows.filter(
+        (f) => f.status === 'accepted' && f.is_read === false
+      ),
+    [outgoingFollows]
+  );
+
+  // 전체 읽지 않은 알림 총 개수 (받은 팔로우 신청 + 내 요청 수락됨 알림)
+  const totalUnreadNotifications =
+    incomingRequests.length + unreadAcceptedFollows.length;
 
   // 선택된 날짜의 내 할 일 (position 순 정렬)
   const myTodosForDate = useMemo(
@@ -563,7 +576,6 @@ export default function App() {
     const existing = outgoingFollows.find((f) => f.following_id === targetUserId);
 
     if (existing) {
-      // 이미 요청됨(pending)이거나 팔로잉(accepted) 중이면 취소/해제
       setOutgoingFollows((prev) =>
         prev.filter((f) => f.following_id !== targetUserId)
       );
@@ -578,15 +590,15 @@ export default function App() {
           : '팔로우를 취소했어요.'
       );
     } else {
-      // 새로 팔로우 요청 보내기 ('pending')
       setOutgoingFollows((prev) => [
         ...prev,
-        { following_id: targetUserId, status: 'pending' },
+        { following_id: targetUserId, status: 'pending', is_read: false },
       ]);
       const { error } = await supabase.from('follows').insert({
         follower_id: myId,
         following_id: targetUserId,
         status: 'pending',
+        is_read: false,
       });
       if (error) {
         showToast('요청 전송에 실패했어요.');
@@ -607,7 +619,7 @@ export default function App() {
     if (accept) {
       const { error } = await supabase
         .from('follows')
-        .update({ status: 'accepted' })
+        .update({ status: 'accepted', is_read: false })
         .eq('follower_id', followerId)
         .eq('following_id', myId);
 
@@ -631,6 +643,37 @@ export default function App() {
         showToast('팔로우 요청을 거절했어요.');
       }
     }
+  };
+
+  // '수락됨' 알림 1건 읽음(확인) 처리
+  const handleDismissAcceptedNotification = async (followingId) => {
+    const myId = session.user.id;
+    setOutgoingFollows((prev) =>
+      prev.map((f) =>
+        f.following_id === followingId ? { ...f, is_read: true } : f
+      )
+    );
+
+    await supabase
+      .from('follows')
+      .update({ is_read: true })
+      .eq('follower_id', myId)
+      .eq('following_id', followingId);
+  };
+
+  // '수락됨' 알림 전체 읽음 처리
+  const handleDismissAllAcceptedNotifications = async () => {
+    const myId = session.user.id;
+    setOutgoingFollows((prev) =>
+      prev.map((f) => (f.status === 'accepted' ? { ...f, is_read: true } : f))
+    );
+
+    await supabase
+      .from('follows')
+      .update({ is_read: true })
+      .eq('follower_id', myId)
+      .eq('status', 'accepted')
+      .eq('is_read', false);
   };
 
   // 캘린더 날짜 계산
@@ -701,6 +744,21 @@ export default function App() {
       };
     });
   }, [incomingRequests, allProfiles]);
+
+  // 내 요청을 수락한 사람들의 프로필 매칭
+  const acceptedNotificationProfiles = useMemo(() => {
+    return unreadAcceptedFollows.map((item) => {
+      const profile = allProfiles.find((p) => p.id === item.following_id);
+      return {
+        ...item,
+        profile: profile || {
+          id: item.following_id,
+          name: '알 수 없는 사용자',
+          handle: '@unknown',
+        },
+      };
+    });
+  }, [unreadAcceptedFollows, allProfiles]);
 
   // 로딩 중 화면
   if (authLoading) {
@@ -850,7 +908,7 @@ export default function App() {
                 </button>
               )}
 
-              {/* 알림창(팔로우 요청) 버튼 */}
+              {/* 알림창(팔로우 요청 & 수락 완료 알림) 버튼 */}
               <button
                 onClick={() => {
                   if (myUserId) refreshFollows(myUserId);
@@ -861,9 +919,9 @@ export default function App() {
                 className="relative p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-stone-100 transition shrink-0"
               >
                 <Bell className="w-4 h-4" />
-                {incomingRequests.length > 0 && (
+                {totalUnreadNotifications > 0 && (
                   <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
-                    {incomingRequests.length}
+                    {totalUnreadNotifications}
                   </span>
                 )}
               </button>
@@ -1278,7 +1336,7 @@ export default function App() {
           )}
         </main>
 
-        {/* 알림창 (받은 팔로우 신청) 모달 */}
+        {/* 알림창 (받은 팔로우 신청 + 수락됨 알림) 모달 */}
         {showNotificationModal && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
@@ -1291,33 +1349,45 @@ export default function App() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-bold text-zinc-900">알림</h3>
-                  {incomingRequestProfiles.length > 0 && (
+                  {totalUnreadNotifications > 0 && (
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-500">
-                      {incomingRequestProfiles.length}
+                      {totalUnreadNotifications}
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => setShowNotificationModal(false)}
-                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+
+                <div className="flex items-center gap-1.5">
+                  {acceptedNotificationProfiles.length > 0 && (
+                    <button
+                      onClick={handleDismissAllAcceptedNotifications}
+                      className="text-[11px] font-medium text-zinc-400 hover:text-zinc-700 px-2 py-1 rounded-lg hover:bg-stone-100 transition"
+                    >
+                      모두 읽음
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowNotificationModal(false)}
+                    className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="min-h-[140px] max-h-72 overflow-y-auto">
-                {incomingRequestProfiles.length === 0 ? (
+              <div className="min-h-[140px] max-h-80 overflow-y-auto space-y-2.5">
+                {totalUnreadNotifications === 0 ? (
                   <div className="py-12 text-center text-xs text-zinc-400 space-y-1">
-                    <p>새로운 팔로우 신청이 없어요.</p>
+                    <p>새로운 알림이 없어요.</p>
                     <p className="text-zinc-300">
-                      친구가 팔로우를 신청하면 이곳에서 수락할 수 있어요.
+                      팔로우 신청이나 요청 수락 소식이 이곳에 표시됩니다.
                     </p>
                   </div>
                 ) : (
-                  <ul className="space-y-2.5">
+                  <>
+                    {/* 1. 나에게 들어온 팔로우 신청 목록 */}
                     {incomingRequestProfiles.map(({ follower_id, profile }) => (
-                      <li
-                        key={follower_id}
+                      <div
+                        key={`req-${follower_id}`}
                         className="p-3 rounded-2xl bg-stone-50 border border-stone-100 space-y-2.5"
                       >
                         <div className="flex items-center gap-2.5">
@@ -1355,9 +1425,43 @@ export default function App() {
                             거절
                           </button>
                         </div>
-                      </li>
+                      </div>
                     ))}
-                  </ul>
+
+                    {/* 2. 상대방이 내 팔로우 요청을 수락한 알림 목록 */}
+                    {acceptedNotificationProfiles.map(
+                      ({ following_id, profile }) => (
+                        <div
+                          key={`acc-${following_id}`}
+                          className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 flex items-center justify-between gap-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {profile.name?.[0] || 'U'}
+                            </div>
+                            <p className="text-xs text-zinc-700 leading-snug">
+                              <span className="font-bold text-zinc-900">
+                                {profile.name}
+                              </span>
+                              <span className="text-zinc-400 ml-1">
+                                ({profile.handle})
+                              </span>
+                              님이 팔로잉 요청을 수락하였습니다.
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() =>
+                              handleDismissAcceptedNotification(following_id)
+                            }
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 text-zinc-700 text-[11px] font-semibold hover:bg-stone-100 transition shrink-0"
+                          >
+                            확인
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </>
                 )}
               </div>
             </div>
