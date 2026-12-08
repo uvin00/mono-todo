@@ -715,20 +715,27 @@ export default function App() {
     [friendSearchQuery]
   );
 
-  // 친구 검색 필터링 ('@' 뒤에 실제 글자 1자 이상 입력 시에만 노출)
+  // 친구 검색 필터링 (첫 글자부터 순서대로 일치할 때만 노출)
   const searchableUsers = useMemo(() => {
     if (!cleanedSearchKeyword) return [];
+    const isHandleOnlySearch = friendSearchQuery.trim().startsWith('@');
+
     return allProfiles
       .filter((p) => p.id !== myUserId)
       .filter((p) => {
         const cleanHandle = (p.handle || '').replace(/^@+/, '').toLowerCase();
         const cleanName = (p.name || '').toLowerCase();
+
+        // '@'로 시작해서 검색하면 아이디 앞글자 일치만 검사, 아니면 닉네임 또는 아이디 앞글자 일치 검사
+        if (isHandleOnlySearch) {
+          return cleanHandle.startsWith(cleanedSearchKeyword);
+        }
         return (
-          cleanName.includes(cleanedSearchKeyword) ||
-          cleanHandle.includes(cleanedSearchKeyword)
+          cleanName.startsWith(cleanedSearchKeyword) ||
+          cleanHandle.startsWith(cleanedSearchKeyword)
         );
       });
-  }, [allProfiles, myUserId, cleanedSearchKeyword]);
+  }, [allProfiles, myUserId, friendSearchQuery, cleanedSearchKeyword]);
 
   // 나에게 요청 보낸 사람들의 프로필 매칭
   const incomingRequestProfiles = useMemo(() => {
@@ -1557,7 +1564,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 친구 찾기 모달 ('@' 뒤에 1글자 이상 입력 시에만 목록 노출) */}
+        {/* 친구 찾기 모달 (첫 글자부터 순서대로 일치 시에만 노출) */}
         {showFriendModal && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
@@ -1593,7 +1600,7 @@ export default function App() {
                 {!cleanedSearchKeyword ? (
                   <div className="py-10 text-center text-xs text-zinc-400 space-y-1">
                     <p>친구의 닉네임이나 @아이디를 입력해 주세요.</p>
-                    <p className="text-zinc-300">검색어와 일치하는 사용자만 표시됩니다.</p>
+                    <p className="text-zinc-300">첫 글자부터 일치하는 사용자만 표시됩니다.</p>
                   </div>
                 ) : searchableUsers.length === 0 ? (
                   <div className="py-10 text-center text-xs text-zinc-400">
