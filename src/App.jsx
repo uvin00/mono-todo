@@ -48,6 +48,19 @@ const formatKoreanDate = (dateStr) => {
   return `${m}월 ${d}일 (${days[date.getDay()]})`;
 };
 
+// D-Day 계산 헬퍼 (오늘 기준)
+const getDDayLabel = (targetDateStr, todayDateStr) => {
+  const [ty, tm, td] = targetDateStr.split('-').map(Number);
+  const [ny, nm, nd] = todayDateStr.split('-').map(Number);
+  const target = new Date(ty, tm - 1, td);
+  const today = new Date(ny, nm - 1, nd);
+  const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return 'D-Day';
+  if (diffDays > 0) return `D-${diffDays}`;
+  return `D+${Math.abs(diffDays)}`;
+};
+
 // 순서(position) 기준 정렬 헬퍼
 const sortTodos = (list) => {
   return [...list].sort((a, b) => {
@@ -104,6 +117,7 @@ export default function App() {
   const [incomingFollows, setIncomingFollows] = useState([]); // 나에게 온 팔로우(pending + accepted)
   const [todos, setTodos] = useState([]);
   const [dailySongs, setDailySongs] = useState([]);
+  const [myDDay, setMyDDay] = useState(null); // { user_id, title, target_date }
   const [dataLoading, setDataLoading] = useState(false);
 
   // UI 상태
@@ -146,6 +160,12 @@ export default function App() {
   const [searchingSongs, setSearchingSongs] = useState(false);
   const [savingSong, setSavingSong] = useState(false);
 
+  // 디데이 설정/수정 모달 상태
+  const [showDDayModal, setShowDDayModal] = useState(false);
+  const [ddayTitleInput, setDdayTitleInput] = useState('');
+  const [ddayDateInput, setDdayDateInput] = useState(todayStr);
+  const [savingDDay, setSavingDDay] = useState(false);
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 2400);
@@ -185,12 +205,13 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 팔로우 데이터 불러오기 + 실시간 동기화 구독
+  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 디데이, 팔로우 데이터 불러오기 + 실시간 동기화 구독
   useEffect(() => {
     if (!session?.user) {
       setMyProfile(null);
       setTodos([]);
       setDailySongs([]);
+      setMyDDay(null);
       setOutgoingFollows([]);
       setIncomingFollows([]);
       return;
@@ -214,17 +235,24 @@ export default function App() {
 
         await refreshFollows(userId);
 
-        const [{ data: todosData }, { data: songsData }] = await Promise.all([
-          supabase
-            .from('todos')
-            .select('*')
-            .order('position', { ascending: true })
-            .order('created_at', { ascending: true }),
-          supabase.from('daily_songs').select('*'),
-        ]);
+        const [{ data: todosData }, { data: songsData }, { data: ddayData }] =
+          await Promise.all([
+            supabase
+              .from('todos')
+              .select('*')
+              .order('position', { ascending: true })
+              .order('created_at', { ascending: true }),
+            supabase.from('daily_songs').select('*'),
+            supabase
+              .from('d_days')
+              .select('*')
+              .eq('user_id', userId)
+              .maybeSingle(),
+          ]);
 
         if (todosData) setTodos(sortTodos(todosData));
         if (songsData) setDailySongs(songsData);
+        setMyDDay(ddayData || null);
       } finally {
         setDataLoading(false);
       }
@@ -399,6 +427,64 @@ export default function App() {
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  // 디데이 모달 열기 / 저장 / 삭제
+  const openDDayModal = () => {
+    if (myDDay) {
+      setDdayTitleInput(myDDay.title);
+      setDdayDateInput(myDDay.target_date);
+    } else {
+      setDdayTitleInput('');
+      setDdayDateInput(selectedDate || todayStr);
+    }
+    setShowDDayModal(true);
+  };
+
+  const handleSaveDDay = async (e) => {
+    e.preventDefault();
+    const trimmedTitle = ddayTitleInput.trim();
+    if (!trimmedTitle || !ddayDateInput || !myUserId) return;
+
+    setSavingDDay(true);
+    try {
+      const { data, error } = await supabase
+        .from('d_days')
+        .upsert(
+          {
+            user_id: myUserId,
+            title: trimmedTitle,
+            target_date: ddayDateInput,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        )
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) setMyDDay(data);
+      setShowDDayModal(false);
+      showToast('디데이가 저장되었어요.');
+    } catch (err) {
+      showToast('디데이 저장에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setSavingDDay(false);
+    }
+  };
+
+  const handleDeleteDDay = async () => {
+    if (!myUserId) return;
+    setMyDDay(null);
+    setShowDDayModal(false);
+
+    const { error } = await supabase
+      .from('d_days')
+      .delete()
+      .eq('user_id', myUserId);
+
+    if (!error) showToast('디데이를 삭제했어요.');
   };
 
   const myUserId = session?.user?.id;
@@ -1145,6 +1231,28 @@ export default function App() {
                   <span className="truncate">{myProfile.name}</span>
                 </button>
               )}
+
+              {/* 상단 디데이 배지 (닉네임 옆: 미설정 시 점선+달력 아이콘 / 설정 시 옅은 회색 둥근 바탕 D-3) */}
+              {myDDay ? (
+                <button
+                  type="button"
+                  onClick={openDDayModal}
+                  title={`${myDDay.title} (${myDDay.target_date})`}
+                  className="inline-flex items-center text-[11px] text-zinc-600 hover:text-zinc-900 bg-stone-100/80 hover:bg-stone-200/70 px-2.5 py-0.5 rounded-full font-semibold shrink-0 whitespace-nowrap transition"
+                >
+                  {getDDayLabel(myDDay.target_date, todayStr)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openDDayModal}
+                  title="디데이 추가"
+                  aria-label="디데이 추가"
+                  className="inline-flex items-center justify-center px-2 py-0.5 rounded-full border border-dashed border-stone-300 hover:border-zinc-400 text-zinc-400 hover:text-zinc-700 transition shrink-0"
+                >
+                  <CalendarIcon className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
@@ -1670,6 +1778,104 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* 디데이 설정 / 확인 / 수정 / 삭제 모달 */}
+        {showDDayModal && (
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+            onClick={() => setShowDDayModal(false)}
+          >
+            <form
+              onSubmit={handleSaveDDay}
+              className="bg-white rounded-3xl w-full max-w-xs p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CalendarIcon className="w-4 h-4 text-zinc-900" />
+                  <h3 className="text-base font-bold text-zinc-900">
+                    {myDDay ? '디데이' : '디데이 추가'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDDayModal(false)}
+                  className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 이미 등록된 디데이가 있을 때 현재 정보 요약 카드 */}
+              {myDDay && (
+                <div className="p-3.5 rounded-2xl bg-stone-100 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-zinc-900 truncate">
+                      {myDDay.title}
+                    </p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      {formatKoreanDate(myDDay.target_date)}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white text-zinc-700 shrink-0">
+                    {getDDayLabel(myDDay.target_date, todayStr)}
+                  </span>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">
+                    디데이 이름
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    maxLength={30}
+                    value={ddayTitleInput}
+                    onChange={(e) => setDdayTitleInput(e.target.value)}
+                    placeholder="예: 기말고사, 여행 출발, 기념일"
+                    className="w-full text-sm bg-stone-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">
+                    목표 날짜
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={ddayDateInput}
+                    onChange={(e) => setDdayDateInput(e.target.value)}
+                    className="w-full text-sm bg-stone-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                {myDDay && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteDDay}
+                    className="px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-500 text-xs font-semibold hover:bg-rose-100 transition shrink-0"
+                  >
+                    삭제
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingDDay || !ddayTitleInput.trim() || !ddayDateInput}
+                  className="flex-1 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {savingDDay && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {myDDay ? '수정 저장' : '디데이 등록'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
         {/* 오늘의 한 곡 검색 / 상세 확인 / 수정 / 삭제 모달 */}
         {showSongModal && (
