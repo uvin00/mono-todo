@@ -610,6 +610,42 @@ export default function App() {
     [todos, myUserId, selectedDate]
   );
 
+  // 월간 달성률 계산 (해당 월 1일 ~ 오늘까지의 할 일 중 완료 비율, 소수점 반올림)
+  const monthlyCompletion = useMemo(() => {
+    if (!myUserId) return null;
+
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const startDate = `${monthPrefix}-01`;
+    const lastDayNum = new Date(year, month + 1, 0).getDate();
+    const monthEndDate = `${monthPrefix}-${String(lastDayNum).padStart(2, '0')}`;
+
+    // 아직 시작되지 않은 미래 월인 경우 표시 안 함
+    if (startDate > todayStr) return null;
+
+    // 이번 달이면 오늘까지, 지난 달이면 그 달 말일까지 집계
+    const endDate = monthEndDate < todayStr ? monthEndDate : todayStr;
+
+    const targetTodos = todos.filter(
+      (t) =>
+        t.user_id === myUserId &&
+        t.date >= startDate &&
+        t.date <= endDate
+    );
+
+    if (targetTodos.length === 0) return null;
+
+    const doneCount = targetTodos.filter((t) => t.is_done).length;
+    const rate = Math.round((doneCount / targetTodos.length) * 100);
+
+    return {
+      rate,
+      doneCount,
+      totalCount: targetTodos.length,
+    };
+  }, [todos, myUserId, currentMonth, todayStr]);
+
   // 할 일 추가
   const handleAddTodo = async (e) => {
     e.preventDefault();
@@ -1121,9 +1157,6 @@ export default function App() {
               <h1 className="text-xl font-bold tracking-tight whitespace-nowrap">
                 mono todo
               </h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500">
-                mntd
-              </span>
             </div>
             <p className="text-xs text-zinc-400">
               친구와 함께하는 가장 심플한 투두리스트
@@ -1218,15 +1251,12 @@ export default function App() {
               <h1 className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">
                 mono todo
               </h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-100 text-zinc-500 shrink-0">
-                mntd
-              </span>
               {myProfile && (
                 <button
                   type="button"
                   onClick={() => openProfileEditor('followers')}
                   title="내 프로필 및 팔로우 확인"
-                  className="inline-flex items-center gap-1 text-[11px] text-zinc-600 hover:text-zinc-900 bg-stone-100/80 hover:bg-stone-200/70 px-2.5 py-0.5 rounded-full font-semibold truncate ml-0.5 transition"
+                  className="inline-flex items-center gap-1 text-[11px] text-zinc-600 hover:text-zinc-900 bg-stone-100/80 hover:bg-stone-200/70 px-2.5 py-0.5 rounded-full font-semibold truncate ml-1 transition"
                 >
                   <span className="truncate">{myProfile.name}</span>
                 </button>
@@ -1329,9 +1359,25 @@ export default function App() {
         {/* 미니멀 캘린더 영역 */}
         <section className="px-5 pt-4 pb-3 border-b border-stone-100 bg-stone-50/40">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-bold text-zinc-800">
-              {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-zinc-800">
+                {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
+              </span>
+              {monthlyCompletion && (
+                <span
+                  title={`1일~오늘 기준 ${monthlyCompletion.doneCount}/${monthlyCompletion.totalCount} 완료`}
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                    monthlyCompletion.rate === 0
+                      ? 'bg-rose-50 text-rose-600'
+                      : monthlyCompletion.rate === 100
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-amber-50 text-amber-600'
+                  }`}
+                >
+                  {monthlyCompletion.rate}%
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => {
