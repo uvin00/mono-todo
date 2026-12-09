@@ -2172,19 +2172,9 @@ export default function App() {
                               {user.name}
                             </span>
                             {isMe && (
-                              <>
-                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700">
-                                  나
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => openSettingsModal('followers')}
-                                  title="설정 및 내 프로필"
-                                  className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                              </>
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700">
+                                나
+                              </span>
                             )}
                           </div>
                           <p className="text-[11px] text-zinc-400">{user.handle}</p>
