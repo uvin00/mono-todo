@@ -26,6 +26,21 @@ import {
   Music,
 } from 'lucide-react';
 
+// 추천 이모지 프리셋
+const PRESET_EMOJIS = ['👏', '🔥', '❤️', '👍', '🎉', '🥳'];
+
+// 입력값에서 첫 번째 이모지(그래핌) 1개만 추출하는 헬퍼
+const extractFirstEmoji = (str) => {
+  const trimmed = str.trim();
+  if (!trimmed) return '';
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+    const first = segmenter.segment(trimmed)[Symbol.iterator]().next().value;
+    return first ? first.segment : '';
+  }
+  return Array.from(trimmed)[0] || '';
+};
+
 // 날짜 포맷 헬퍼 (YYYY-MM-DD)
 const formatDateKey = (date) => {
   const y = date.getFullYear();
@@ -118,6 +133,8 @@ export default function App() {
   const [todos, setTodos] = useState([]);
   const [dailySongs, setDailySongs] = useState([]);
   const [myDDay, setMyDDay] = useState(null); // { user_id, title, target_date }
+  const [sentReactions, setSentReactions] = useState([]); // 내가 친구 완료 할 일에 보낸 이모지 목록
+  const [receivedInteractions, setReceivedInteractions] = useState([]); // 나에게 온 알림(찌르기 + 이모지) 목록
   const [dataLoading, setDataLoading] = useState(false);
 
   // UI 상태
@@ -130,6 +147,9 @@ export default function App() {
 
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
+  const [showCustomEmojiInput, setShowCustomEmojiInput] = useState(false);
+  const [customEmojiValue, setCustomEmojiValue] = useState('');
 
   // 수정 모드 상태
   const [editingTodoId, setEditingTodoId] = useState(null);
@@ -171,7 +191,7 @@ export default function App() {
     setTimeout(() => setToastMessage(''), 2400);
   };
 
-  // 팔로우 데이터 새로고침 헬퍼 (내가 보낸 팔로우 + 나에게 온 팔로우 전체)
+  // 팔로우 데이터 새로고침 헬퍼
   const refreshFollows = async (userId) => {
     const [{ data: outData }, { data: inData }] = await Promise.all([
       supabase
@@ -187,6 +207,26 @@ export default function App() {
 
     if (outData) setOutgoingFollows(outData);
     if (inData) setIncomingFollows(inData);
+  };
+
+  // 친구 할 일 반응/알림 데이터 새로고침 헬퍼
+  const refreshInteractions = async (userId) => {
+    const [{ data: sentData }, { data: recvData }] = await Promise.all([
+      supabase
+        .from('todo_interactions')
+        .select('*')
+        .eq('sender_id', userId)
+        .eq('type', 'reaction'),
+      supabase
+        .from('todo_interactions')
+        .select('*')
+        .eq('receiver_id', userId)
+        .eq('is_read', false)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (sentData) setSentReactions(sentData);
+    if (recvData) setReceivedInteractions(recvData);
   };
 
   // 1. 초기 세션 확인 및 로그인 상태 구독
@@ -205,7 +245,7 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 디데이, 팔로우 데이터 불러오기 + 실시간 동기화 구독
+  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 디데이, 팔로우, 인터랙션 데이터 불러오기 + 실시간 구독
   useEffect(() => {
     if (!session?.user) {
       setMyProfile(null);
@@ -214,6 +254,8 @@ export default function App() {
       setMyDDay(null);
       setOutgoingFollows([]);
       setIncomingFollows([]);
+      setSentReactions([]);
+      setReceivedInteractions([]);
       return;
     }
 
@@ -233,7 +275,10 @@ export default function App() {
           setMyProfile(me || null);
         }
 
-        await refreshFollows(userId);
+        await Promise.all([
+          refreshFollows(userId),
+          refreshInteractions(userId),
+        ]);
 
         const [{ data: todosData }, { data: songsData }, { data: ddayData }] =
           await Promise.all([
@@ -320,10 +365,23 @@ export default function App() {
       )
       .subscribe();
 
+    // 친구 할 일 반응/알림 실시간 구독
+    const interactionsChannel = supabase
+      .channel('realtime-todo-interactions')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'todo_interactions' },
+        () => {
+          refreshInteractions(userId);
+        }
+      )
+      .subscribe();
+
     return () => {
       supabase.removeChannel(todosChannel);
       supabase.removeChannel(songsChannel);
       supabase.removeChannel(followsChannel);
+      supabase.removeChannel(interactionsChannel);
     };
   }, [session]);
 
@@ -489,6 +547,138 @@ export default function App() {
 
   const myUserId = session?.user?.id;
 
+  // 친구 미완료 할 일에 '알림 보내기(찌르기)' 전송
+  const handleSendRemind = async (todo, receiver) => {
+    if (!myUserId) return;
+    setOpenTogetherMenuId(null);
+
+    const { error } = await supabase.from('todo_interactions').insert({
+      todo_id: todo.id,
+      sender_id: myUserId,
+      receiver_id: receiver.id,
+      todo_title: todo.title,
+      type: 'remind',
+      emoji: null,
+      is_read: false,
+    });
+
+    if (error) {
+      showToast('알림 전송에 실패했어요: ' + error.message);
+    } else {
+      showToast(`${receiver.name}님에게 알림을 보냈어요.`);
+    }
+  };
+
+  // 친구 완료 할 일에 '반응(이모지) 보내기 / 수정'
+  const handleSendOrUpdateReaction = async (todo, receiver, rawEmoji) => {
+    if (!myUserId) return;
+    const emoji = extractFirstEmoji(rawEmoji);
+    if (!emoji) return;
+
+    setOpenTogetherMenuId(null);
+    setShowCustomEmojiInput(false);
+    setCustomEmojiValue('');
+
+    const existing = sentReactions.find((r) => r.todo_id === todo.id);
+
+    if (existing) {
+      // 이미 보낸 이모지 수정 (업데이트 + 친구 알림창에 다시 뜨도록 is_read: false)
+      setSentReactions((prev) =>
+        prev.map((r) => (r.id === existing.id ? { ...r, emoji } : r))
+      );
+
+      const { error } = await supabase
+        .from('todo_interactions')
+        .update({
+          emoji,
+          todo_title: todo.title,
+          is_read: false,
+          created_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id);
+
+      if (error) {
+        showToast('반응 수정에 실패했어요.');
+        refreshInteractions(myUserId);
+      } else {
+        showToast(`${receiver.name}님에게 ${emoji} 반응을 보냈어요.`);
+      }
+    } else {
+      // 새 이모지 반응 등록
+      const tempId = `temp-${Date.now()}`;
+      setSentReactions((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          todo_id: todo.id,
+          sender_id: myUserId,
+          receiver_id: receiver.id,
+          todo_title: todo.title,
+          type: 'reaction',
+          emoji,
+        },
+      ]);
+
+      const { data, error } = await supabase
+        .from('todo_interactions')
+        .insert({
+          todo_id: todo.id,
+          sender_id: myUserId,
+          receiver_id: receiver.id,
+          todo_title: todo.title,
+          type: 'reaction',
+          emoji,
+          is_read: false,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        showToast('반응 전송에 실패했어요: ' + error.message);
+        refreshInteractions(myUserId);
+      } else if (data) {
+        setSentReactions((prev) =>
+          prev.map((r) => (r.id === tempId ? data : r))
+        );
+        showToast(`${receiver.name}님에게 ${emoji} 반응을 보냈어요.`);
+      }
+    }
+  };
+
+  // 보낸 이모지 반응 삭제 (다시 '···' 버튼으로 복귀)
+  const handleDeleteReaction = async (reaction) => {
+    if (!reaction) return;
+    setOpenTogetherMenuId(null);
+    setShowCustomEmojiInput(false);
+    setCustomEmojiValue('');
+
+    setSentReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+
+    const { error } = await supabase
+      .from('todo_interactions')
+      .delete()
+      .eq('id', reaction.id);
+
+    if (error) {
+      showToast('반응 삭제에 실패했어요.');
+      if (myUserId) refreshInteractions(myUserId);
+    } else {
+      showToast('반응을 삭제했어요.');
+    }
+  };
+
+  // 받은 할 일 반응/알림 1건 읽음(확인) 처리
+  const handleDismissInteraction = async (interactionId) => {
+    setReceivedInteractions((prev) =>
+      prev.filter((item) => item.id !== interactionId)
+    );
+
+    await supabase
+      .from('todo_interactions')
+      .update({ is_read: true })
+      .eq('id', interactionId);
+  };
+
   // 선택된 날짜의 내 오늘의 한 곡
   const mySongForDate = useMemo(
     () =>
@@ -597,9 +787,11 @@ export default function App() {
     [outgoingFollows]
   );
 
-  // 전체 읽지 않은 알림 총 개수
+  // 전체 읽지 않은 알림 총 개수 (팔로우 요청 + 팔로우 수락 + 할 일 알림/반응)
   const totalUnreadNotifications =
-    pendingIncomingRequests.length + unreadAcceptedFollows.length;
+    pendingIncomingRequests.length +
+    unreadAcceptedFollows.length +
+    receivedInteractions.length;
 
   // 선택된 날짜의 내 할 일 (position 순 정렬)
   const myTodosForDate = useMemo(
@@ -621,10 +813,8 @@ export default function App() {
     const lastDayNum = new Date(year, month + 1, 0).getDate();
     const monthEndDate = `${monthPrefix}-${String(lastDayNum).padStart(2, '0')}`;
 
-    // 아직 시작되지 않은 미래 월인 경우 표시 안 함
     if (startDate > todayStr) return null;
 
-    // 이번 달이면 오늘까지, 지난 달이면 그 달 말일까지 집계
     const endDate = monthEndDate < todayStr ? monthEndDate : todayStr;
 
     const targetTodos = todos.filter(
@@ -1005,19 +1195,28 @@ export default function App() {
       .eq('following_id', followingId);
   };
 
-  // '수락됨' 알림 전체 읽음 처리
-  const handleDismissAllAcceptedNotifications = async () => {
+  // 읽지 않은 알림 전체 읽음 처리 (팔로우 수락 알림 + 할 일 반응/알림)
+  const handleDismissAllNotifications = async () => {
     const myId = session.user.id;
+
     setOutgoingFollows((prev) =>
       prev.map((f) => (f.status === 'accepted' ? { ...f, is_read: true } : f))
     );
+    setReceivedInteractions([]);
 
-    await supabase
-      .from('follows')
-      .update({ is_read: true })
-      .eq('follower_id', myId)
-      .eq('status', 'accepted')
-      .eq('is_read', false);
+    await Promise.all([
+      supabase
+        .from('follows')
+        .update({ is_read: true })
+        .eq('follower_id', myId)
+        .eq('status', 'accepted')
+        .eq('is_read', false),
+      supabase
+        .from('todo_interactions')
+        .update({ is_read: true })
+        .eq('receiver_id', myId)
+        .eq('is_read', false),
+    ]);
   };
 
   // 캘린더 날짜 계산
@@ -1137,6 +1336,21 @@ export default function App() {
     });
   }, [unreadAcceptedFollows, allProfiles]);
 
+  // 나에게 온 할 일 알림/반응의 보낸 사람 프로필 매칭
+  const receivedInteractionProfiles = useMemo(() => {
+    return receivedInteractions.map((item) => {
+      const profile = allProfiles.find((p) => p.id === item.sender_id);
+      return {
+        ...item,
+        senderProfile: profile || {
+          id: item.sender_id,
+          name: '알 수 없는 사용자',
+          handle: '@unknown',
+        },
+      };
+    });
+  }, [receivedInteractions, allProfiles]);
+
   // 로딩 중 화면
   if (authLoading) {
     return (
@@ -1239,7 +1453,12 @@ export default function App() {
   return (
     <div
       className="min-h-screen bg-stone-100 text-zinc-900 flex justify-center py-0 sm:py-6 px-0 sm:px-4 font-sans"
-      onClick={() => setOpenMenuId(null)}
+      onClick={() => {
+        setOpenMenuId(null);
+        setOpenTogetherMenuId(null);
+        setShowCustomEmojiInput(false);
+        setCustomEmojiValue('');
+      }}
     >
       <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col min-h-screen sm:min-h-[820px] relative overflow-hidden">
         
@@ -1262,7 +1481,7 @@ export default function App() {
                 </button>
               )}
 
-              {/* 상단 디데이 배지 (닉네임 옆: 미설정 시 점선+달력 아이콘 / 설정 시 옅은 회색 둥근 바탕 D-3) */}
+              {/* 상단 디데이 배지 */}
               {myDDay ? (
                 <button
                   type="button"
@@ -1300,10 +1519,13 @@ export default function App() {
                 </button>
               )}
 
-              {/* 알림창(팔로우 요청 & 수락 완료 알림) 버튼 */}
+              {/* 알림창 버튼 */}
               <button
                 onClick={() => {
-                  if (myUserId) refreshFollows(myUserId);
+                  if (myUserId) {
+                    refreshFollows(myUserId);
+                    refreshInteractions(myUserId);
+                  }
                   setShowNotificationModal(true);
                 }}
                 title="알림"
@@ -1469,7 +1691,7 @@ export default function App() {
 
         {/* 메인 콘텐츠 영역 */}
         <main className="flex-1 px-5 py-5 overflow-y-auto space-y-5">
-          {/* 날짜 헤더 라인: 왼쪽 날짜 / 가운데 오늘의 한 곡(내 일정일 때) / 오른쪽 완료 카운트 */}
+          {/* 날짜 헤더 라인 */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
               {formatKoreanDate(selectedDate)}
@@ -1482,7 +1704,6 @@ export default function App() {
 
             {viewMode === 'mine' && (
               <>
-                {/* 가운데 빈 공간: 오늘의 한 곡 추가 버튼 또는 한 줄 말줄임 곡 배지 */}
                 <div className="flex-1 min-w-0 flex justify-center">
                   {mySongForDate ? (
                     <button
@@ -1721,7 +1942,7 @@ export default function App() {
               )}
             </div>
           ) : (
-            /* VIEW 2: 함께 보기 모드 (나 + 그날 공개된 할 일/노래가 있는 친구만 표시, 나만 보기 항목 제외) */
+            /* VIEW 2: 함께 보기 모드 */
             <div className="space-y-4">
               {togetherFeed.map(({ user, song, items }) => {
                 const isMe = user.id === myUserId;
@@ -1773,7 +1994,6 @@ export default function App() {
                       <p className="text-xs text-zinc-400 py-2">등록된 할 일이 없습니다.</p>
                     ) : (
                       <ul className="space-y-1.5">
-                        {/* 음악이 등록된 경우에만 맨 위에 표시 (배경색 없이 체크박스 자리만 음표 아이콘) */}
                         {song && (
                           <li className="flex items-center gap-2.5 text-sm py-1">
                             <span className="w-4 h-4 flex items-center justify-center shrink-0 text-zinc-500">
@@ -1789,33 +2009,205 @@ export default function App() {
                           </li>
                         )}
 
-                        {items.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-center gap-2.5 text-sm py-1"
-                          >
-                            <button
-                              disabled={!isMe}
-                              onClick={() => isMe && toggleTodo(item)}
-                              className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
-                                item.is_done
-                                  ? 'bg-zinc-900 border-zinc-900 text-white'
-                                  : 'border-zinc-300 bg-white'
-                              } ${!isMe ? 'cursor-default' : 'cursor-pointer'}`}
+                        {items.map((item) => {
+                          // 내가 이 완료 할 일에 이미 보낸 이모지 반응이 있는지 확인
+                          const myReaction = !isMe
+                            ? sentReactions.find((r) => r.todo_id === item.id)
+                            : null;
+                          const isMenuOpen = openTogetherMenuId === item.id;
+
+                          return (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 text-sm py-1 relative"
                             >
-                              {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
-                            </button>
-                            <span
-                              className={`truncate ${
-                                item.is_done
-                                  ? 'line-through text-zinc-400'
-                                  : 'text-zinc-700'
-                              }`}
-                            >
-                              {item.title}
-                            </span>
-                          </li>
-                        ))}
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <button
+                                  disabled={!isMe}
+                                  onClick={() => isMe && toggleTodo(item)}
+                                  className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                    item.is_done
+                                      ? 'bg-zinc-900 border-zinc-900 text-white'
+                                      : 'border-zinc-300 bg-white'
+                                  } ${!isMe ? 'cursor-default' : 'cursor-pointer'}`}
+                                >
+                                  {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
+                                </button>
+                                <span
+                                  className={`truncate ${
+                                    item.is_done
+                                      ? 'line-through text-zinc-400'
+                                      : 'text-zinc-700'
+                                  }`}
+                                >
+                                  {item.title}
+                                </span>
+                              </div>
+
+                              {/* 친구 할 일 우측 반응/알림 버튼 (본인에게는 안 보임, 이모지 전송자 화면에만 이모지 표시) */}
+                              {!isMe && (
+                                <div
+                                  className="relative shrink-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {item.is_done && myReaction ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setShowCustomEmojiInput(false);
+                                        setCustomEmojiValue('');
+                                        setOpenTogetherMenuId(
+                                          isMenuOpen ? null : item.id
+                                        );
+                                      }}
+                                      title="반응 수정 또는 삭제"
+                                      className="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-sm leading-none transition"
+                                    >
+                                      {myReaction.emoji}
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setShowCustomEmojiInput(false);
+                                        setCustomEmojiValue('');
+                                        setOpenTogetherMenuId(
+                                          isMenuOpen ? null : item.id
+                                        );
+                                      }}
+                                      title={
+                                        item.is_done
+                                          ? '반응 보내기'
+                                          : '알림 보내기'
+                                      }
+                                      className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition"
+                                    >
+                                      <MoreHorizontal className="w-4 h-4" />
+                                    </button>
+                                  )}
+
+                                  {/* 팝오버 메뉴 */}
+                                  {isMenuOpen && (
+                                    <div className="absolute right-0 mt-1 bg-white rounded-2xl shadow-lg border border-stone-200 p-2 z-30">
+                                      {!item.is_done ? (
+                                        /* 미완료 할 일: 알림 보내기 */
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleSendRemind(item, user)
+                                          }
+                                          className="px-3 py-1.5 rounded-xl hover:bg-stone-100 flex items-center gap-1.5 text-xs font-semibold text-zinc-700 whitespace-nowrap transition"
+                                        >
+                                          <Bell className="w-3.5 h-3.5 text-zinc-500" />
+                                          알림 보내기
+                                        </button>
+                                      ) : (
+                                        /* 완료 할 일: 반응 보내기 (이모지 선택 + 수정/삭제) */
+                                        <div className="space-y-1.5">
+                                          <div className="flex items-center justify-between px-1">
+                                            <span className="text-[10px] font-semibold text-zinc-400">
+                                              {myReaction
+                                                ? '반응 수정'
+                                                : '반응 보내기'}
+                                            </span>
+                                            {myReaction && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleDeleteReaction(
+                                                    myReaction
+                                                  )
+                                                }
+                                                className="text-[10px] font-semibold text-rose-500 hover:text-rose-600 px-1.5 py-0.5 rounded hover:bg-rose-50 transition"
+                                              >
+                                                삭제
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          <div className="flex items-center gap-1">
+                                            {PRESET_EMOJIS.map((emoji) => (
+                                              <button
+                                                key={emoji}
+                                                type="button"
+                                                onClick={() =>
+                                                  handleSendOrUpdateReaction(
+                                                    item,
+                                                    user,
+                                                    emoji
+                                                  )
+                                                }
+                                                className={`w-7 h-7 rounded-lg flex items-center justify-center text-base hover:bg-stone-100 transition ${
+                                                  myReaction?.emoji === emoji
+                                                    ? 'bg-stone-100 ring-1 ring-zinc-300'
+                                                    : ''
+                                                }`}
+                                              >
+                                                {emoji}
+                                              </button>
+                                            ))}
+
+                                            {/* 키보드 기본 이모지 직접 입력 버튼 */}
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setShowCustomEmojiInput(
+                                                  !showCustomEmojiInput
+                                                )
+                                              }
+                                              title="키보드 이모지 직접 입력"
+                                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition"
+                                            >
+                                              <Plus className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+
+                                          {showCustomEmojiInput && (
+                                            <form
+                                              onSubmit={(e) => {
+                                                e.preventDefault();
+                                                handleSendOrUpdateReaction(
+                                                  item,
+                                                  user,
+                                                  customEmojiValue
+                                                );
+                                              }}
+                                              className="flex items-center gap-1 pt-1 border-t border-stone-100"
+                                            >
+                                              <input
+                                                type="text"
+                                                autoFocus
+                                                value={customEmojiValue}
+                                                onChange={(e) =>
+                                                  setCustomEmojiValue(
+                                                    e.target.value
+                                                  )
+                                                }
+                                                placeholder="이모지 입력"
+                                                className="w-24 text-xs bg-stone-100 rounded-lg px-2 py-1 outline-none text-center"
+                                              />
+                                              <button
+                                                type="submit"
+                                                disabled={
+                                                  !extractFirstEmoji(
+                                                    customEmojiValue
+                                                  )
+                                                }
+                                                className="px-2 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold disabled:opacity-40"
+                                              >
+                                                전송
+                                              </button>
+                                            </form>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>
@@ -1852,7 +2244,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* 이미 등록된 디데이가 있을 때 현재 정보 요약 카드 */}
               {myDDay && (
                 <div className="p-3.5 rounded-2xl bg-stone-100 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -1948,7 +2339,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* 이미 등록된 곡이 있는 경우 전체 곡 제목/가수 표시 & 삭제 버튼 */}
               {mySongForDate && (
                 <div className="flex items-start justify-between p-3.5 rounded-2xl bg-stone-100 gap-2">
                   <div className="min-w-0">
@@ -2031,7 +2421,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 내 프로필 모달 (닉네임 편집 + 팔로워/팔로잉 목록 확인) */}
+        {/* 내 프로필 모달 */}
         {showProfileModal && myProfile && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
@@ -2041,7 +2431,6 @@ export default function App() {
               className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-5 shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* 상단 헤더 */}
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-zinc-900">내 프로필</h3>
                 <button
@@ -2053,7 +2442,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* 프로필 요약 & 닉네임 수정 폼 */}
               <form onSubmit={handleSaveProfile} className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
@@ -2089,7 +2477,6 @@ export default function App() {
                 </div>
               </form>
 
-              {/* 팔로워 / 팔로잉 탭 전환 버튼 */}
               <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
                 <button
                   type="button"
@@ -2115,7 +2502,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* 팔로워 / 팔로잉 목록 영역 */}
               <div className="min-h-[150px] max-h-60 overflow-y-auto">
                 {profileTab === 'followers' ? (
                   followerProfiles.length === 0 ? (
@@ -2229,7 +2615,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 알림창 (받은 팔로우 신청 + 수락됨 알림) 모달 */}
+        {/* 알림창 (받은 팔로우 신청 + 수락됨 알림 + 친구 할 일 알림/이모지 반응) 모달 */}
         {showNotificationModal && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
@@ -2250,9 +2636,10 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  {acceptedNotificationProfiles.length > 0 && (
+                  {(acceptedNotificationProfiles.length > 0 ||
+                    receivedInteractionProfiles.length > 0) && (
                     <button
-                      onClick={handleDismissAllAcceptedNotifications}
+                      onClick={handleDismissAllNotifications}
                       className="text-[11px] font-medium text-zinc-400 hover:text-zinc-700 px-2 py-1 rounded-lg hover:bg-stone-100 transition"
                     >
                       모두 읽음
@@ -2272,7 +2659,7 @@ export default function App() {
                   <div className="py-12 text-center text-xs text-zinc-400 space-y-1">
                     <p>새로운 알림이 없어요.</p>
                     <p className="text-zinc-300">
-                      팔로우 신청이나 요청 수락 소식이 이곳에 표시됩니다.
+                      팔로우 소식이나 친구가 보낸 할 일 반응이 이곳에 표시됩니다.
                     </p>
                   </div>
                 ) : (
@@ -2321,7 +2708,43 @@ export default function App() {
                       </div>
                     ))}
 
-                    {/* 2. 상대방이 내 팔로우 요청을 수락한 알림 목록 */}
+                    {/* 2. 친구가 내 할 일에 보낸 알림(찌르기) 및 이모지 반응 */}
+                    {receivedInteractionProfiles.map((item) => (
+                      <div
+                        key={`inter-${item.id}`}
+                        className="p-3 rounded-2xl bg-stone-50 border border-stone-100 flex items-center justify-between gap-2.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                            {item.type === 'reaction' && item.emoji
+                              ? item.emoji
+                              : item.senderProfile.name?.[0] || 'U'}
+                          </div>
+                          <p className="text-xs text-zinc-700 leading-snug break-keep">
+                            <span className="font-bold text-zinc-900">
+                              {item.senderProfile.name}
+                            </span>
+                            님이 ‘
+                            <span className="font-semibold text-zinc-900">
+                              {item.todo_title}
+                            </span>
+                            ’{' '}
+                            {item.type === 'reaction'
+                              ? `에 ${item.emoji} 를 보냈어요.`
+                              : '를 알렸어요.'}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => handleDismissInteraction(item.id)}
+                          className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 text-zinc-700 text-[11px] font-semibold hover:bg-stone-100 transition shrink-0"
+                        >
+                          확인
+                        </button>
+                      </div>
+                    ))}
+
+                    {/* 3. 상대방이 내 팔로우 요청을 수락한 알림 목록 */}
                     {acceptedNotificationProfiles.map(
                       ({ following_id, profile }) => (
                         <div
@@ -2397,7 +2820,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 친구 찾기 모달 (첫 글자부터 순서대로 일치 시에만 노출) */}
+        {/* 친구 찾기 모달 */}
         {showFriendModal && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
