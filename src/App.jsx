@@ -24,10 +24,15 @@ import {
   Loader2,
   GripVertical,
   Music,
+  Settings,
+  Link2,
 } from 'lucide-react';
 
 // 추천 이모지 프리셋
 const PRESET_EMOJIS = ['👏', '🔥', '❤️', '👍', '🎉', '🥳'];
+
+// 초대 코드 임시 저장 키
+const INVITE_STORAGE_KEY = 'mono_todo_pending_invite';
 
 // 날짜 포맷 헬퍼 (YYYY-MM-DD)
 const formatDateKey = (date) => {
@@ -78,7 +83,6 @@ const sortTodos = (list) => {
 const searchItunesSongs = async (term) => {
   const encoded = encodeURIComponent(term);
 
-  // 1. Vercel 배포 서버(/api/songs) 우선 호출
   try {
     const res = await fetch(`/api/songs?term=${encoded}`);
     if (res.ok) {
@@ -89,15 +93,21 @@ const searchItunesSongs = async (term) => {
       }
     }
   } catch {
-    // 로컬 개발 환경(npm run dev)에서는 /api/songs가 없으므로 아래 fallback 실행
+    // 로컬 개발 환경 fallback
   }
 
-  // 2. 로컬 개발 환경용 fallback
   const directRes = await fetch(
     `https://itunes.apple.com/search?term=${encoded}&entity=song&limit=15&country=KR`
   );
   const directData = await directRes.json();
   return directData.results || [];
+};
+
+// URL에서 ?invite= 파라미터 추출 헬퍼
+const readInviteCodeFromUrl = () => {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  return (params.get('invite') || '').trim().replace(/^@+/, '');
 };
 
 export default function App() {
@@ -113,16 +123,35 @@ export default function App() {
   const [nickname, setNickname] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
+  // 초대 링크 상태 (URL 또는 localStorage에서 복원)
+  const [pendingInviteCode, setPendingInviteCode] = useState(() => {
+    const fromUrl = readInviteCodeFromUrl();
+    if (fromUrl) {
+      try {
+        localStorage.setItem(INVITE_STORAGE_KEY, fromUrl);
+      } catch {
+        // ignore storage errors
+      }
+      return fromUrl;
+    }
+    try {
+      return localStorage.getItem(INVITE_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [acceptingInvite, setAcceptingInvite] = useState(false);
+
   // 앱 데이터 상태
   const [myProfile, setMyProfile] = useState(null);
   const [allProfiles, setAllProfiles] = useState([]);
-  const [outgoingFollows, setOutgoingFollows] = useState([]); // 내가 보낸 팔로우
-  const [incomingFollows, setIncomingFollows] = useState([]); // 나에게 온 팔로우(pending + accepted)
+  const [outgoingFollows, setOutgoingFollows] = useState([]);
+  const [incomingFollows, setIncomingFollows] = useState([]);
   const [todos, setTodos] = useState([]);
   const [dailySongs, setDailySongs] = useState([]);
-  const [myDDay, setMyDDay] = useState(null); // { user_id, title, target_date }
-  const [sentReactions, setSentReactions] = useState([]); // 내가 친구 완료 할 일에 보낸 이모지 목록
-  const [receivedInteractions, setReceivedInteractions] = useState([]); // 나에게 온 알림(찌르기 + 이모지) 목록
+  const [myDDay, setMyDDay] = useState(null);
+  const [sentReactions, setSentReactions] = useState([]);
+  const [receivedInteractions, setReceivedInteractions] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   // UI 상태
@@ -153,11 +182,12 @@ export default function App() {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
-  // 내 프로필(닉네임 수정 + 팔로워/팔로잉 확인) 모달 상태
-  const [showProfileModal, setShowProfileModal] = useState(false);
+  // 설정 모달 (내 프로필 + 친구 초대 링크 복사 + 로그아웃) 상태
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [profileTab, setProfileTab] = useState('followers'); // 'followers' | 'following'
   const [editNicknameInput, setEditNicknameInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   // 오늘의 한 곡 검색 모달 상태
   const [showSongModal, setShowSongModal] = useState(false);
@@ -175,6 +205,20 @@ export default function App() {
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 2400);
+  };
+
+  // 초대 상태 정리 헬퍼 (URL 쿼리 및 localStorage 비우기)
+  const clearPendingInvite = () => {
+    setPendingInviteCode('');
+    try {
+      localStorage.removeItem(INVITE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    if (typeof window !== 'undefined' && window.location.search.includes('invite=')) {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
   };
 
   // 팔로우 데이터 새로고침 헬퍼
@@ -291,7 +335,6 @@ export default function App() {
 
     fetchAllData();
 
-    // 투두 실시간 구독
     const todosChannel = supabase
       .channel('realtime-todos')
       .on(
@@ -315,7 +358,6 @@ export default function App() {
       )
       .subscribe();
 
-    // 하루 한 곡 실시간 구독
     const songsChannel = supabase
       .channel('realtime-daily-songs')
       .on(
@@ -339,7 +381,6 @@ export default function App() {
       )
       .subscribe();
 
-    // 팔로우 요청/승인 실시간 구독
     const followsChannel = supabase
       .channel('realtime-follows')
       .on(
@@ -351,7 +392,6 @@ export default function App() {
       )
       .subscribe();
 
-    // 친구 할 일 반응/알림 실시간 구독
     const interactionsChannel = supabase
       .channel('realtime-todo-interactions')
       .on(
@@ -371,7 +411,7 @@ export default function App() {
     };
   }, [session]);
 
-  // iTunes Search API 곡 검색 (입력 후 0.35초 디바운스)
+  // iTunes Search API 곡 검색
   useEffect(() => {
     if (!showSongModal) return;
     const trimmed = songQuery.trim();
@@ -434,17 +474,19 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    setShowSettingsModal(false);
     await supabase.auth.signOut();
     showToast('로그아웃되었습니다.');
   };
 
-  // 내 프로필 모달 열기 & 저장
-  const openProfileEditor = (initialTab = 'followers') => {
+  // 설정 모달 열기 & 저장
+  const openSettingsModal = (initialTab = 'followers') => {
     if (!myProfile) return;
     setEditNicknameInput(myProfile.name || '');
     setProfileTab(initialTab);
+    setCopiedInvite(false);
     if (session?.user?.id) refreshFollows(session.user.id);
-    setShowProfileModal(true);
+    setShowSettingsModal(true);
   };
 
   const handleSaveProfile = async (e) => {
@@ -470,6 +512,87 @@ export default function App() {
       showToast('닉네임 변경에 실패했어요: ' + (err.message || '권한 확인 필요'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // 내 고유 초대 링크 생성 및 복사
+  const myInviteUrl = useMemo(() => {
+    if (!myProfile) return '';
+    const origin =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}`
+        : '';
+    const inviteSlug =
+      (myProfile.handle || '').replace(/^@+/, '') || myProfile.id;
+    return `${origin}?invite=${encodeURIComponent(inviteSlug)}`;
+  }, [myProfile]);
+
+  const handleCopyInviteLink = async () => {
+    if (!myInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(myInviteUrl);
+      setCopiedInvite(true);
+      showToast('초대 링크가 복사되었어요!');
+      setTimeout(() => setCopiedInvite(false), 2500);
+    } catch {
+      showToast('링크 복사에 실패했어요. 직접 복사해 주세요.');
+    }
+  };
+
+  // 초대 링크에서 초대한 사용자 프로필 찾기
+  const inviterProfile = useMemo(() => {
+    if (!pendingInviteCode || allProfiles.length === 0) return null;
+    const normalized = pendingInviteCode.replace(/^@+/, '').toLowerCase();
+    return (
+      allProfiles.find((p) => {
+        const cleanHandle = (p.handle || '').replace(/^@+/, '').toLowerCase();
+        return cleanHandle === normalized || p.id.toLowerCase() === normalized;
+      }) || null
+    );
+  }, [pendingInviteCode, allProfiles]);
+
+  // 초대 수락 -> 보낸 사람에게 팔로우 신청 전송
+  const handleAcceptInvite = async () => {
+    if (!session?.user?.id || !inviterProfile) return;
+    const myId = session.user.id;
+
+    if (inviterProfile.id === myId) {
+      clearPendingInvite();
+      showToast('본인의 초대 링크입니다.');
+      return;
+    }
+
+    const existing = outgoingFollows.find(
+      (f) => f.following_id === inviterProfile.id
+    );
+    if (existing) {
+      clearPendingInvite();
+      showToast(
+        existing.status === 'accepted'
+          ? `${inviterProfile.name}님과 이미 팔로우 중이에요.`
+          : `${inviterProfile.name}님에게 이미 팔로우 신청을 보냈어요.`
+      );
+      return;
+    }
+
+    setAcceptingInvite(true);
+    try {
+      const { error } = await supabase.from('follows').insert({
+        follower_id: myId,
+        following_id: inviterProfile.id,
+        status: 'pending',
+        is_read: false,
+      });
+
+      if (error) throw error;
+
+      await refreshFollows(myId);
+      clearPendingInvite();
+      showToast(`${inviterProfile.name}님에게 팔로우 신청을 보냈어요!`);
+    } catch (err) {
+      showToast('팔로우 신청에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setAcceptingInvite(false);
     }
   };
 
@@ -563,7 +686,6 @@ export default function App() {
     const existing = sentReactions.find((r) => r.todo_id === todo.id);
 
     if (existing) {
-      // 이미 보낸 이모지 수정 (업데이트 + 친구 알림창에 다시 뜨도록 is_read: false)
       setSentReactions((prev) =>
         prev.map((r) => (r.id === existing.id ? { ...r, emoji } : r))
       );
@@ -585,7 +707,6 @@ export default function App() {
         showToast(`${receiver.name}님에게 ${emoji} 반응을 보냈어요.`);
       }
     } else {
-      // 새 이모지 반응 등록
       const tempId = `temp-${Date.now()}`;
       setSentReactions((prev) => [
         ...prev,
@@ -626,7 +747,7 @@ export default function App() {
     }
   };
 
-  // 보낸 이모지 반응 삭제 (다시 '···' 버튼으로 복귀)
+  // 보낸 이모지 반응 삭제
   const handleDeleteReaction = async (reaction) => {
     if (!reaction) return;
     setOpenTogetherMenuId(null);
@@ -722,7 +843,7 @@ export default function App() {
     if (!error) showToast('등록된 곡을 삭제했어요.');
   };
 
-  // 승인 완료('accepted')된 팔로잉(내가 팔로우하는 친구) ID 목록
+  // 승인 완료('accepted')된 팔로잉 ID 목록
   const acceptedFollowingIds = useMemo(
     () =>
       outgoingFollows
@@ -731,7 +852,7 @@ export default function App() {
     [outgoingFollows]
   );
 
-  // 승인 완료('accepted')된 팔로워(나를 팔로우하는 친구) ID 목록
+  // 승인 완료('accepted')된 팔로워 ID 목록
   const acceptedFollowerIds = useMemo(
     () =>
       incomingFollows
@@ -746,7 +867,7 @@ export default function App() {
     [incomingFollows]
   );
 
-  // 프로필 모달용 팔로워 / 팔로잉 유저 프로필 객체 목록
+  // 설정 모달용 팔로워 / 팔로잉 유저 프로필 객체 목록
   const followerProfiles = useMemo(
     () => allProfiles.filter((p) => acceptedFollowerIds.includes(p.id)),
     [allProfiles, acceptedFollowerIds]
@@ -766,13 +887,13 @@ export default function App() {
     [outgoingFollows]
   );
 
-  // 전체 읽지 않은 알림 총 개수 (팔로우 요청 + 팔로우 수락 + 할 일 알림/반응)
+  // 전체 읽지 않은 알림 총 개수
   const totalUnreadNotifications =
     pendingIncomingRequests.length +
     unreadAcceptedFollows.length +
     receivedInteractions.length;
 
-  // 선택된 날짜의 내 할 일 (position 순 정렬)
+  // 선택된 날짜의 내 할 일
   const myTodosForDate = useMemo(
     () =>
       sortTodos(
@@ -781,7 +902,7 @@ export default function App() {
     [todos, myUserId, selectedDate]
   );
 
-  // 월간 달성률 계산 (해당 월 1일 ~ 오늘까지의 할 일 중 완료 비율, 소수점 반올림)
+  // 월간 달성률 계산
   const monthlyCompletion = useMemo(() => {
     if (!myUserId) return null;
 
@@ -1174,7 +1295,7 @@ export default function App() {
       .eq('following_id', followingId);
   };
 
-  // 읽지 않은 알림 전체 읽음 처리 (팔로우 수락 알림 + 할 일 반응/알림)
+  // 읽지 않은 알림 전체 읽음 처리
   const handleDismissAllNotifications = async () => {
     const myId = session.user.id;
 
@@ -1215,7 +1336,7 @@ export default function App() {
     return days;
   }, [currentMonth]);
 
-  // 함께 보기 피드 데이터 (나 + 그날 공개된 할 일이나 곡을 기록한 승인된 친구만 노출, 나만 보기 항목 제외)
+  // 함께 보기 피드 데이터
   const togetherFeed = useMemo(() => {
     if (!myProfile) return [];
     const followedFriends = allProfiles.filter((p) =>
@@ -1264,7 +1385,7 @@ export default function App() {
     [friendSearchQuery]
   );
 
-  // 친구 검색 필터링 (첫 글자부터 순서대로 일치할 때만 노출)
+  // 친구 검색 필터링
   const searchableUsers = useMemo(() => {
     if (!cleanedSearchKeyword) return [];
     const isHandleOnlySearch = friendSearchQuery.trim().startsWith('@');
@@ -1339,7 +1460,7 @@ export default function App() {
     );
   }
 
-  // 비로그인 시 로그인 / 회원가입 화면
+  // 비로그인 시 로그인 / 회원가입 화면 (초대 링크로 진입한 경우 안내 배지 표시 후 자동 복귀)
   if (!session) {
     return (
       <div className="min-h-screen bg-stone-100 text-zinc-900 flex items-center justify-center p-4 font-sans">
@@ -1355,6 +1476,19 @@ export default function App() {
               친구와 함께하는 가장 심플한 투두리스트
             </p>
           </div>
+
+          {pendingInviteCode && (
+            <div className="p-3 rounded-2xl bg-stone-100 border border-stone-200/70 text-center space-y-0.5">
+              <p className="text-xs font-bold text-zinc-900">
+                친구 초대 링크로 접속했어요
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                {isSignUp
+                  ? '회원가입을 완료하면 초대 수락 화면으로 돌아갑니다.'
+                  : '로그인하면 초대 수락 화면으로 돌아갑니다.'}
+              </p>
+            </div>
+          )}
 
           <form onSubmit={handleAuth} className="space-y-3">
             {isSignUp && (
@@ -1428,6 +1562,105 @@ export default function App() {
     );
   }
 
+  // 로그인 상태에서 초대 링크(?invite=...)가 남아있을 때 보여줄 초대 수락 전용 화면
+  if (pendingInviteCode) {
+    const existingFollow = inviterProfile
+      ? outgoingFollows.find((f) => f.following_id === inviterProfile.id)
+      : null;
+    const isSelfInvite = inviterProfile && inviterProfile.id === myUserId;
+
+    return (
+      <div className="min-h-screen bg-stone-100 text-zinc-900 flex items-center justify-center p-4 font-sans">
+        <div className="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-stone-200/80 p-7 space-y-6 text-center">
+          <div className="inline-flex items-center gap-2 justify-center">
+            <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
+            <span className="text-base font-bold tracking-tight">mono todo</span>
+          </div>
+
+          {dataLoading ? (
+            <div className="py-12 flex justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
+            </div>
+          ) : !inviterProfile ? (
+            <div className="space-y-4 py-4">
+              <p className="text-sm font-bold text-zinc-900">
+                유효하지 않은 초대 링크예요
+              </p>
+              <p className="text-xs text-zinc-400">
+                초대 링크가 만료되었거나 존재하지 않는 사용자입니다.
+              </p>
+              <button
+                type="button"
+                onClick={clearPendingInvite}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+              >
+                내 투두로 이동하기
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3 pt-2">
+                <div className="w-16 h-16 rounded-full bg-zinc-900 text-white text-2xl font-bold flex items-center justify-center mx-auto shadow-xs">
+                  {inviterProfile.name?.[0] || 'U'}
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-zinc-900">
+                    {inviterProfile.name}님이 친구로 초대했어요
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    {inviterProfile.handle} · 함께 할 일을 공유하고 응원해 보세요
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2">
+                {isSelfInvite ? (
+                  <button
+                    type="button"
+                    onClick={clearPendingInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+                  >
+                    본인의 초대 링크예요 · 홈으로 이동
+                  </button>
+                ) : existingFollow ? (
+                  <button
+                    type="button"
+                    onClick={clearPendingInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+                  >
+                    {existingFollow.status === 'accepted'
+                      ? '이미 친구로 연결되어 있어요 · 홈으로 이동'
+                      : '이미 팔로우 신청을 보냈어요 · 홈으로 이동'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={acceptingInvite}
+                    onClick={handleAcceptInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    {acceptingInvite && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    초대 수락하고 팔로우 신청하기
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={clearPendingInvite}
+                  className="w-full py-2 text-xs text-zinc-400 hover:text-zinc-700 font-medium transition"
+                >
+                  다음에 하기
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // 로그인 후 메인 투두 앱 화면
   return (
     <div
@@ -1450,8 +1683,8 @@ export default function App() {
               {myProfile && (
                 <button
                   type="button"
-                  onClick={() => openProfileEditor('followers')}
-                  title="내 프로필 및 팔로우 확인"
+                  onClick={() => openSettingsModal('followers')}
+                  title="설정 및 내 프로필"
                   className="inline-flex items-center gap-1 text-[11px] text-zinc-600 hover:text-zinc-900 bg-stone-100/80 hover:bg-stone-200/70 px-2.5 py-0.5 rounded-full font-semibold truncate ml-1 transition"
                 >
                   <span className="truncate">{myProfile.name}</span>
@@ -1517,13 +1750,14 @@ export default function App() {
                 )}
               </button>
 
+              {/* 설정 버튼 (기존 로그아웃 버튼 위치) */}
               <button
-                onClick={handleLogout}
-                title="로그아웃"
-                aria-label="로그아웃"
-                className="p-2 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition shrink-0"
+                onClick={() => openSettingsModal('followers')}
+                title="설정"
+                aria-label="설정"
+                className="p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-stone-100 transition shrink-0"
               >
-                <LogOut className="w-4 h-4" />
+                <Settings className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -1949,8 +2183,8 @@ export default function App() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => openProfileEditor('followers')}
-                                  title="내 프로필 관리"
+                                  onClick={() => openSettingsModal('followers')}
+                                  title="설정 및 내 프로필"
                                   className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                                 >
                                   <Pencil className="w-3 h-3" />
@@ -2020,7 +2254,7 @@ export default function App() {
                                 </span>
                               </div>
 
-                              {/* 친구 할 일 우측 반응/알림 버튼 (이모지 전송자 화면에만 이모지 표시) */}
+                              {/* 친구 할 일 우측 반응/알림 버튼 */}
                               {!isMe && (
                                 <div
                                   className="relative shrink-0"
@@ -2058,11 +2292,9 @@ export default function App() {
                                     </button>
                                   )}
 
-                                  {/* 팝오버 메뉴 */}
                                   {isMenuOpen && (
                                     <div className="absolute right-0 mt-1 bg-white rounded-2xl shadow-lg border border-stone-200 p-2 z-30">
                                       {!item.is_done ? (
-                                        /* 미완료 할 일: 알림 보내기 */
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -2074,7 +2306,6 @@ export default function App() {
                                           알림 보내기
                                         </button>
                                       ) : (
-                                        /* 완료 할 일: 추천 이모지 6종 선택 + 수정/삭제 */
                                         <div className="space-y-1.5">
                                           <div className="flex items-center justify-between px-1">
                                             <span className="text-[10px] font-semibold text-zinc-400">
@@ -2341,196 +2572,250 @@ export default function App() {
           </div>
         )}
 
-        {/* 내 프로필 모달 */}
-        {showProfileModal && myProfile && (
+        {/* 심플 설정 모달 (내 프로필 + 친구 초대 링크 복사 + 로그아웃) */}
+        {showSettingsModal && myProfile && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
-            onClick={() => setShowProfileModal(false)}
+            onClick={() => setShowSettingsModal(false)}
           >
             <div
-              className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-5 shadow-xl"
+              className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-5 shadow-xl max-h-[88vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
+              {/* 헤더 */}
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-zinc-900">내 프로필</h3>
+                <h3 className="text-base font-bold text-zinc-900">설정</h3>
                 <button
                   type="button"
-                  onClick={() => setShowProfileModal(false)}
+                  onClick={() => setShowSettingsModal(false)}
                   className="p-1 rounded-full text-zinc-400 hover:text-zinc-700"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <form onSubmit={handleSaveProfile} className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
-                    {(editNicknameInput.trim() || myProfile.name || 'U')[0]}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-zinc-400 truncate">
-                      {myProfile.handle}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <input
-                        type="text"
-                        required
-                        maxLength={20}
-                        value={editNicknameInput}
-                        onChange={(e) => setEditNicknameInput(e.target.value)}
-                        placeholder="닉네임 입력"
-                        className="flex-1 min-w-0 text-sm font-semibold bg-stone-100 rounded-xl px-3 py-1.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
-                      />
-                      <button
-                        type="submit"
-                        disabled={
-                          savingProfile ||
-                          !editNicknameInput.trim() ||
-                          editNicknameInput.trim() === myProfile.name
-                        }
-                        className="px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition shrink-0 disabled:opacity-40"
-                      >
-                        {savingProfile ? '저장중' : '변경'}
-                      </button>
+              {/* 1. 내 프로필 섹션 */}
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold text-zinc-400">
+                  내 프로필
+                </p>
+
+                <form onSubmit={handleSaveProfile} className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
+                      {(editNicknameInput.trim() || myProfile.name || 'U')[0]}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] text-zinc-400 truncate">
+                        {myProfile.handle}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <input
+                          type="text"
+                          required
+                          maxLength={20}
+                          value={editNicknameInput}
+                          onChange={(e) => setEditNicknameInput(e.target.value)}
+                          placeholder="닉네임 입력"
+                          className="flex-1 min-w-0 text-sm font-semibold bg-stone-100 rounded-xl px-3 py-1.5 outline-none focus:bg-white focus:ring-1 focus:ring-zinc-300 transition"
+                        />
+                        <button
+                          type="submit"
+                          disabled={
+                            savingProfile ||
+                            !editNicknameInput.trim() ||
+                            editNicknameInput.trim() === myProfile.name
+                          }
+                          className="px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition shrink-0 disabled:opacity-40"
+                        >
+                          {savingProfile ? '저장중' : '변경'}
+                        </button>
+                      </div>
                     </div>
                   </div>
+                </form>
+
+                {/* 팔로워 / 팔로잉 탭 */}
+                <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setProfileTab('followers')}
+                    className={`py-2 text-xs font-semibold rounded-lg transition ${
+                      profileTab === 'followers'
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    팔로워 {followerProfiles.length}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProfileTab('following')}
+                    className={`py-2 text-xs font-semibold rounded-lg transition ${
+                      profileTab === 'following'
+                        ? 'bg-white text-zinc-900 shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    팔로잉 {followingProfiles.length}
+                  </button>
                 </div>
-              </form>
 
-              <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setProfileTab('followers')}
-                  className={`py-2 text-xs font-semibold rounded-lg transition ${
-                    profileTab === 'followers'
-                      ? 'bg-white text-zinc-900 shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  팔로워 {followerProfiles.length}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProfileTab('following')}
-                  className={`py-2 text-xs font-semibold rounded-lg transition ${
-                    profileTab === 'following'
-                      ? 'bg-white text-zinc-900 shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  팔로잉 {followingProfiles.length}
-                </button>
-              </div>
+                {/* 팔로워 / 팔로잉 목록 */}
+                <div className="min-h-[110px] max-h-44 overflow-y-auto">
+                  {profileTab === 'followers' ? (
+                    followerProfiles.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-zinc-400">
+                        아직 팔로워가 없어요.
+                      </div>
+                    ) : (
+                      <ul className="space-y-2">
+                        {followerProfiles.map((user) => {
+                          const myFollowRecord = outgoingFollows.find(
+                            (f) => f.following_id === user.id
+                          );
+                          const myStatus = myFollowRecord?.status;
 
-              <div className="min-h-[150px] max-h-60 overflow-y-auto">
-                {profileTab === 'followers' ? (
-                  followerProfiles.length === 0 ? (
-                    <div className="py-12 text-center text-xs text-zinc-400">
-                      아직 팔로워가 없어요.
+                          return (
+                            <li
+                              key={`follower-${user.id}`}
+                              className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                  {user.name?.[0] || 'U'}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-zinc-900 truncate">
+                                    {user.name}
+                                  </p>
+                                  <p className="text-xs text-zinc-400 truncate">
+                                    {user.handle}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {myStatus === 'accepted' ? (
+                                <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-stone-200/80 text-zinc-600 shrink-0">
+                                  맞팔로우
+                                </span>
+                              ) : myStatus === 'pending' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleFollowAction(user.id)}
+                                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 hover:bg-amber-200 transition shrink-0"
+                                >
+                                  요청됨
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleFollowAction(user.id)}
+                                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 transition shrink-0"
+                                >
+                                  맞팔 요청
+                                </button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )
+                  ) : followingProfiles.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-zinc-400 space-y-2">
+                      <p>팔로잉 중인 친구가 없어요.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowSettingsModal(false);
+                          setFriendSearchQuery('');
+                          setShowFriendModal(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 transition"
+                      >
+                        <UserPlus className="w-3 h-3" />
+                        친구 찾으러 가기
+                      </button>
                     </div>
                   ) : (
                     <ul className="space-y-2">
-                      {followerProfiles.map((user) => {
-                        const myFollowRecord = outgoingFollows.find(
-                          (f) => f.following_id === user.id
-                        );
-                        const myStatus = myFollowRecord?.status;
-
-                        return (
-                          <li
-                            key={`follower-${user.id}`}
-                            className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                                {user.name?.[0] || 'U'}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-zinc-900 truncate">
-                                  {user.name}
-                                </p>
-                                <p className="text-xs text-zinc-400 truncate">
-                                  {user.handle}
-                                </p>
-                              </div>
-                            </div>
-
-                            {myStatus === 'accepted' ? (
-                              <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-stone-200/80 text-zinc-600 shrink-0">
-                                맞팔로우
-                              </span>
-                            ) : myStatus === 'pending' ? (
-                              <button
-                                type="button"
-                                onClick={() => handleFollowAction(user.id)}
-                                className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 hover:bg-amber-200 transition shrink-0"
-                              >
-                                요청됨
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleFollowAction(user.id)}
-                                className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 transition shrink-0"
-                              >
-                                맞팔 요청
-                              </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )
-                ) : followingProfiles.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-zinc-400 space-y-2">
-                    <p>팔로잉 중인 친구가 없어요.</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowProfileModal(false);
-                        setFriendSearchQuery('');
-                        setShowFriendModal(true);
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-zinc-900 text-white text-[11px] font-semibold hover:bg-zinc-800 transition"
-                    >
-                      <UserPlus className="w-3 h-3" />
-                      친구 찾으러 가기
-                    </button>
-                  </div>
-                ) : (
-                  <ul className="space-y-2">
-                    {followingProfiles.map((user) => (
-                      <li
-                        key={`following-${user.id}`}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                            {user.name?.[0] || 'U'}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-zinc-900 truncate">
-                              {user.name}
-                            </p>
-                            <p className="text-xs text-zinc-400 truncate">
-                              {user.handle}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleFollowAction(user.id)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-200 hover:bg-rose-100 text-zinc-700 hover:text-rose-600 text-[11px] font-semibold transition shrink-0"
+                      {followingProfiles.map((user) => (
+                        <li
+                          key={`following-${user.id}`}
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
                         >
-                          <UserCheck className="w-3 h-3" />
-                          팔로잉
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-zinc-900 truncate">
+                                {user.name}
+                              </p>
+                              <p className="text-xs text-zinc-400 truncate">
+                                {user.handle}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleFollowAction(user.id)}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-200 hover:bg-rose-100 text-zinc-700 hover:text-rose-600 text-[11px] font-semibold transition shrink-0"
+                          >
+                            <UserCheck className="w-3 h-3" />
+                            팔로잉
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
+
+              <div className="border-t border-stone-100" />
+
+              {/* 2. 친구 초대 링크 복사 섹션 */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-zinc-400">
+                  친구 초대 링크
+                </p>
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-100">
+                  <Link2 className="w-4 h-4 text-zinc-400 shrink-0" />
+                  <span className="text-xs text-zinc-600 truncate flex-1 select-all">
+                    {myInviteUrl}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5"
+                >
+                  {copiedInvite ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      복사 완료!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      초대 링크 복사
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="border-t border-stone-100" />
+
+              {/* 3. 로그아웃 버튼 */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                로그아웃
+              </button>
             </div>
           </div>
         )}
