@@ -29,18 +29,6 @@ import {
 // 추천 이모지 프리셋
 const PRESET_EMOJIS = ['👏', '🔥', '❤️', '👍', '🎉', '🥳'];
 
-// 입력값에서 첫 번째 이모지(그래핌) 1개만 추출하는 헬퍼
-const extractFirstEmoji = (str) => {
-  const trimmed = str.trim();
-  if (!trimmed) return '';
-  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-    const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
-    const first = segmenter.segment(trimmed)[Symbol.iterator]().next().value;
-    return first ? first.segment : '';
-  }
-  return Array.from(trimmed)[0] || '';
-};
-
 // 날짜 포맷 헬퍼 (YYYY-MM-DD)
 const formatDateKey = (date) => {
   const y = date.getFullYear();
@@ -148,8 +136,6 @@ export default function App() {
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
-  const [showCustomEmojiInput, setShowCustomEmojiInput] = useState(false);
-  const [customEmojiValue, setCustomEmojiValue] = useState('');
 
   // 수정 모드 상태
   const [editingTodoId, setEditingTodoId] = useState(null);
@@ -570,14 +556,9 @@ export default function App() {
   };
 
   // 친구 완료 할 일에 '반응(이모지) 보내기 / 수정'
-  const handleSendOrUpdateReaction = async (todo, receiver, rawEmoji) => {
-    if (!myUserId) return;
-    const emoji = extractFirstEmoji(rawEmoji);
-    if (!emoji) return;
-
+  const handleSendOrUpdateReaction = async (todo, receiver, emoji) => {
+    if (!myUserId || !emoji) return;
     setOpenTogetherMenuId(null);
-    setShowCustomEmojiInput(false);
-    setCustomEmojiValue('');
 
     const existing = sentReactions.find((r) => r.todo_id === todo.id);
 
@@ -649,8 +630,6 @@ export default function App() {
   const handleDeleteReaction = async (reaction) => {
     if (!reaction) return;
     setOpenTogetherMenuId(null);
-    setShowCustomEmojiInput(false);
-    setCustomEmojiValue('');
 
     setSentReactions((prev) => prev.filter((r) => r.id !== reaction.id));
 
@@ -1456,8 +1435,6 @@ export default function App() {
       onClick={() => {
         setOpenMenuId(null);
         setOpenTogetherMenuId(null);
-        setShowCustomEmojiInput(false);
-        setCustomEmojiValue('');
       }}
     >
       <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col min-h-screen sm:min-h-[820px] relative overflow-hidden">
@@ -2010,7 +1987,6 @@ export default function App() {
                         )}
 
                         {items.map((item) => {
-                          // 내가 이 완료 할 일에 이미 보낸 이모지 반응이 있는지 확인
                           const myReaction = !isMe
                             ? sentReactions.find((r) => r.todo_id === item.id)
                             : null;
@@ -2044,7 +2020,7 @@ export default function App() {
                                 </span>
                               </div>
 
-                              {/* 친구 할 일 우측 반응/알림 버튼 (본인에게는 안 보임, 이모지 전송자 화면에만 이모지 표시) */}
+                              {/* 친구 할 일 우측 반응/알림 버튼 (이모지 전송자 화면에만 이모지 표시) */}
                               {!isMe && (
                                 <div
                                   className="relative shrink-0"
@@ -2053,13 +2029,11 @@ export default function App() {
                                   {item.is_done && myReaction ? (
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setShowCustomEmojiInput(false);
-                                        setCustomEmojiValue('');
+                                      onClick={() =>
                                         setOpenTogetherMenuId(
                                           isMenuOpen ? null : item.id
-                                        );
-                                      }}
+                                        )
+                                      }
                                       title="반응 수정 또는 삭제"
                                       className="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-sm leading-none transition"
                                     >
@@ -2068,13 +2042,11 @@ export default function App() {
                                   ) : (
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setShowCustomEmojiInput(false);
-                                        setCustomEmojiValue('');
+                                      onClick={() =>
                                         setOpenTogetherMenuId(
                                           isMenuOpen ? null : item.id
-                                        );
-                                      }}
+                                        )
+                                      }
                                       title={
                                         item.is_done
                                           ? '반응 보내기'
@@ -2102,7 +2074,7 @@ export default function App() {
                                           알림 보내기
                                         </button>
                                       ) : (
-                                        /* 완료 할 일: 반응 보내기 (이모지 선택 + 수정/삭제) */
+                                        /* 완료 할 일: 추천 이모지 6종 선택 + 수정/삭제 */
                                         <div className="space-y-1.5">
                                           <div className="flex items-center justify-between px-1">
                                             <span className="text-[10px] font-semibold text-zinc-400">
@@ -2146,59 +2118,7 @@ export default function App() {
                                                 {emoji}
                                               </button>
                                             ))}
-
-                                            {/* 키보드 기본 이모지 직접 입력 버튼 */}
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setShowCustomEmojiInput(
-                                                  !showCustomEmojiInput
-                                                )
-                                              }
-                                              title="키보드 이모지 직접 입력"
-                                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition"
-                                            >
-                                              <Plus className="w-3.5 h-3.5" />
-                                            </button>
                                           </div>
-
-                                          {showCustomEmojiInput && (
-                                            <form
-                                              onSubmit={(e) => {
-                                                e.preventDefault();
-                                                handleSendOrUpdateReaction(
-                                                  item,
-                                                  user,
-                                                  customEmojiValue
-                                                );
-                                              }}
-                                              className="flex items-center gap-1 pt-1 border-t border-stone-100"
-                                            >
-                                              <input
-                                                type="text"
-                                                autoFocus
-                                                value={customEmojiValue}
-                                                onChange={(e) =>
-                                                  setCustomEmojiValue(
-                                                    e.target.value
-                                                  )
-                                                }
-                                                placeholder="이모지 입력"
-                                                className="w-24 text-xs bg-stone-100 rounded-lg px-2 py-1 outline-none text-center"
-                                              />
-                                              <button
-                                                type="submit"
-                                                disabled={
-                                                  !extractFirstEmoji(
-                                                    customEmojiValue
-                                                  )
-                                                }
-                                                className="px-2 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold disabled:opacity-40"
-                                              >
-                                                전송
-                                              </button>
-                                            </form>
-                                          )}
                                         </div>
                                       )}
                                     </div>
