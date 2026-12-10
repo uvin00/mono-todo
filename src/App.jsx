@@ -4139,7 +4139,9 @@ export default function App() {
                     </button>
                   </div>
                 </>
-              ) : (
+              )}
+
+              {settingsView === 'deleteConfirm' && (
               /* ================= 회원탈퇴 최종 확인 서브 뷰 ================= */
               <>
                 <div className="flex items-center justify-between mb-4">
