@@ -610,6 +610,8 @@ export default function App() {
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [unblockingUserId, setUnblockingUserId] = useState(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
@@ -1085,6 +1087,7 @@ export default function App() {
     setEditNicknameInput(myProfile.name || '');
     setNewPasswordInput('');
     setConfirmPasswordInput('');
+    setDeleteConfirmText('');
     setProfileTab(initialTab);
     setCopiedInvite(false);
     if (session?.user?.id) {
@@ -1149,6 +1152,30 @@ export default function App() {
       showToast('비밀번호 변경에 실패했어요: ' + (err.message || '오류 발생'));
     } finally {
       setSavingPassword(false);
+    }
+  };
+
+  // 회원탈퇴 처리
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault();
+    if (deleteConfirmText.trim() !== '탈퇴하기' || deletingAccount) return;
+
+    setDeletingAccount(true);
+    try {
+      const { error } = await supabase.rpc('delete_my_account');
+      if (error) throw error;
+
+      setShowSettingsModal(false);
+      setSettingsView('main');
+      setDeleteConfirmText('');
+      clearPendingInvite();
+      await supabase.auth.signOut();
+      setSession(null);
+      showToast('회원탈퇴가 완료되었습니다.');
+    } catch (err) {
+      showToast('회원탈퇴에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -1326,14 +1353,14 @@ export default function App() {
         prev.some((u) => u.id === target.id)
           ? prev
           : [
-              {
-                id: target.id,
-                name: target.name,
-                handle: target.handle,
-                blocked_at: new Date().toISOString(),
-              },
-              ...prev,
-            ]
+            {
+              id: target.id,
+              name: target.name,
+              handle: target.handle,
+              blocked_at: new Date().toISOString(),
+            },
+            ...prev,
+          ]
       );
       setOutgoingFollows((prev) =>
         prev.filter((f) => f.following_id !== target.id)
@@ -2536,7 +2563,7 @@ export default function App() {
       }}
     >
       <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col min-h-screen sm:min-h-[820px] relative overflow-hidden">
-        
+
         {/* 상단 헤더 & 뷰 모드 스위처 */}
         <header className="px-5 pt-6 pb-3 bg-white sticky top-0 z-20 border-b border-stone-100">
           <div className="flex items-center justify-between gap-2 mb-4">
@@ -2627,22 +2654,20 @@ export default function App() {
           <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
             <button
               onClick={() => setViewMode('mine')}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-                viewMode === 'mine'
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800'
-              }`}
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${viewMode === 'mine'
+                ? 'bg-white text-zinc-900 shadow-xs'
+                : 'text-zinc-500 hover:text-zinc-800'
+                }`}
             >
               <Lock className="w-3.5 h-3.5" />
               내 일정
             </button>
             <button
               onClick={() => setViewMode('together')}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-                viewMode === 'together'
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800'
-              }`}
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${viewMode === 'together'
+                ? 'bg-white text-zinc-900 shadow-xs'
+                : 'text-zinc-500 hover:text-zinc-800'
+                }`}
             >
               <Users className="w-3.5 h-3.5" />
               함께 보기 ({togetherFeed.length})
@@ -2660,13 +2685,12 @@ export default function App() {
               {monthlyCompletion && (
                 <span
                   title={`1일~오늘 기준 ${monthlyCompletion.doneCount}/${monthlyCompletion.totalCount} 완료`}
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                    monthlyCompletion.rate === 0
-                      ? 'bg-rose-50 text-rose-600'
-                      : monthlyCompletion.rate === 100
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${monthlyCompletion.rate === 0
+                    ? 'bg-rose-50 text-rose-600'
+                    : monthlyCompletion.rate === 100
                       ? 'bg-emerald-50 text-emerald-600'
                       : 'bg-amber-50 text-amber-600'
-                  }`}
+                    }`}
                 >
                   {monthlyCompletion.rate}%
                 </span>
@@ -2706,9 +2730,8 @@ export default function App() {
             {['일', '월', '화', '수', '목', '금', '토'].map((day, idx) => (
               <span
                 key={day}
-                className={`text-[11px] font-medium ${
-                  idx === 0 ? 'text-rose-400' : idx === 6 ? 'text-blue-400' : 'text-zinc-400'
-                }`}
+                className={`text-[11px] font-medium ${idx === 0 ? 'text-rose-400' : idx === 6 ? 'text-blue-400' : 'text-zinc-400'
+                  }`}
               >
                 {day}
               </span>
@@ -2735,13 +2758,12 @@ export default function App() {
                   className="flex flex-col items-center justify-center h-10 relative group"
                 >
                   <span
-                    className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-medium transition-all ${
-                      isSelected
-                        ? 'bg-zinc-900 text-white font-bold shadow-xs'
-                        : isToday
+                    className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-medium transition-all ${isSelected
+                      ? 'bg-zinc-900 text-white font-bold shadow-xs'
+                      : isToday
                         ? 'bg-stone-200 text-zinc-900 font-bold'
                         : 'text-zinc-700 group-hover:bg-stone-200/60'
-                    }`}
+                      }`}
                   >
                     {dayNum}
                   </span>
@@ -2749,9 +2771,8 @@ export default function App() {
                   <div className="h-1.5 flex items-center justify-center mt-0.5">
                     {totalCount > 0 && (
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          allDone ? 'bg-emerald-500' : 'bg-zinc-400'
-                        }`}
+                        className={`w-1.5 h-1.5 rounded-full ${allDone ? 'bg-emerald-500' : 'bg-zinc-400'
+                          }`}
                       />
                     )}
                   </div>
@@ -2868,13 +2889,12 @@ export default function App() {
                           setDraggedTodoId(null);
                           setDragOverTodoId(null);
                         }}
-                        className={`flex items-center justify-between p-3 rounded-xl bg-stone-50/80 hover:bg-stone-100/80 border transition relative ${
-                          isDragging
-                            ? 'opacity-40 border-zinc-400'
-                            : isDragOver
+                        className={`flex items-center justify-between p-3 rounded-xl bg-stone-50/80 hover:bg-stone-100/80 border transition relative ${isDragging
+                          ? 'opacity-40 border-zinc-400'
+                          : isDragOver
                             ? 'border-zinc-900 bg-stone-100'
                             : 'border-stone-100'
-                        }`}
+                          }`}
                       >
                         {isEditing ? (
                           <div className="flex items-center gap-2 flex-1">
@@ -2913,20 +2933,18 @@ export default function App() {
                               </span>
                               <button
                                 onClick={() => toggleTodo(todo)}
-                                className={`w-5 h-5 rounded-md flex items-center justify-center border transition shrink-0 ${
-                                  todo.is_done
-                                    ? 'bg-zinc-900 border-zinc-900 text-white'
-                                    : 'border-zinc-300 bg-white'
-                                }`}
+                                className={`w-5 h-5 rounded-md flex items-center justify-center border transition shrink-0 ${todo.is_done
+                                  ? 'bg-zinc-900 border-zinc-900 text-white'
+                                  : 'border-zinc-300 bg-white'
+                                  }`}
                               >
                                 {todo.is_done && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                               </button>
                               <span
                                 onClick={() => startEditing(todo)}
                                 title="클릭해서 수정"
-                                className={`text-sm transition cursor-pointer truncate flex-1 ml-1 ${
-                                  todo.is_done ? 'line-through text-zinc-400' : 'text-zinc-800 font-medium'
-                                }`}
+                                className={`text-sm transition cursor-pointer truncate flex-1 ml-1 ${todo.is_done ? 'line-through text-zinc-400' : 'text-zinc-800 font-medium'
+                                  }`}
                               >
                                 {todo.title}
                               </span>
@@ -3116,29 +3134,26 @@ export default function App() {
                                 {isMe ? (
                                   <button
                                     onClick={() => toggleTodo(item)}
-                                    className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
-                                      item.is_done
-                                        ? 'bg-zinc-900 border-zinc-900 text-white'
-                                        : 'border-zinc-300 bg-white'
-                                    }`}
+                                    className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${item.is_done
+                                      ? 'bg-zinc-900 border-zinc-900 text-white'
+                                      : 'border-zinc-300 bg-white'
+                                      }`}
                                   >
                                     {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
                                   </button>
                                 ) : (
                                   <span
-                                    className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
-                                      item.is_done
-                                        ? 'bg-zinc-800 border-zinc-800 text-white'
-                                        : 'border-zinc-300 bg-white'
-                                    }`}
+                                    className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${item.is_done
+                                      ? 'bg-zinc-800 border-zinc-800 text-white'
+                                      : 'border-zinc-300 bg-white'
+                                      }`}
                                   >
                                     {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
                                   </span>
                                 )}
                                 <span
-                                  className={`truncate ${
-                                    item.is_done ? 'line-through text-zinc-400' : 'text-zinc-700'
-                                  }`}
+                                  className={`truncate ${item.is_done ? 'line-through text-zinc-400' : 'text-zinc-700'
+                                    }`}
                                 >
                                   {item.title}
                                 </span>
@@ -3201,11 +3216,10 @@ export default function App() {
                                                 onClick={() =>
                                                   handleSendOrUpdateReaction(item, user, emoji)
                                                 }
-                                                className={`h-7 rounded-lg flex items-center justify-center text-sm hover:bg-stone-100 transition ${
-                                                  myReaction?.emoji === emoji
-                                                    ? 'bg-stone-200/80 ring-1 ring-zinc-400'
-                                                    : ''
-                                                }`}
+                                                className={`h-7 rounded-lg flex items-center justify-center text-sm hover:bg-stone-100 transition ${myReaction?.emoji === emoji
+                                                  ? 'bg-stone-200/80 ring-1 ring-zinc-400'
+                                                  : ''
+                                                  }`}
                                               >
                                                 {emoji}
                                               </button>
@@ -3382,13 +3396,12 @@ export default function App() {
 
                         <button
                           onClick={() => handleFollowAction(user.id)}
-                          className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 ${
-                            status === 'accepted'
-                              ? 'bg-zinc-900 text-white'
-                              : status === 'pending'
+                          className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 ${status === 'accepted'
+                            ? 'bg-zinc-900 text-white'
+                            : status === 'pending'
                               ? 'bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100'
                               : 'bg-white border border-stone-200 text-zinc-700 hover:bg-stone-100'
-                          }`}
+                            }`}
                         >
                           {status === 'accepted' ? (
                             <>
@@ -3430,13 +3443,13 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   {(acceptedNotificationProfiles.length > 0 ||
                     receivedInteractionProfiles.length > 0) && (
-                    <button
-                      onClick={handleDismissAllNotifications}
-                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
-                    >
-                      모두 읽음
-                    </button>
-                  )}
+                      <button
+                        onClick={handleDismissAllNotifications}
+                        className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                      >
+                        모두 읽음
+                      </button>
+                    )}
                   <button
                     onClick={() => setShowNotificationModal(false)}
                     className="text-xs text-zinc-400 hover:text-zinc-700"
@@ -3831,11 +3844,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setProfileTab('followers')}
-                          className={`text-xs transition ${
-                            profileTab === 'followers'
-                              ? 'font-bold text-zinc-900'
-                              : 'text-zinc-500 hover:text-zinc-800'
-                          }`}
+                          className={`text-xs transition ${profileTab === 'followers'
+                            ? 'font-bold text-zinc-900'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                            }`}
                         >
                           팔로워{' '}
                           <span className="font-bold text-zinc-900">
@@ -3846,11 +3858,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setProfileTab('following')}
-                          className={`text-xs transition ${
-                            profileTab === 'following'
-                              ? 'font-bold text-zinc-900'
-                              : 'text-zinc-500 hover:text-zinc-800'
-                          }`}
+                          className={`text-xs transition ${profileTab === 'following'
+                            ? 'font-bold text-zinc-900'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                            }`}
                         >
                           팔로잉{' '}
                           <span className="font-bold text-zinc-900">
@@ -3867,22 +3878,20 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setProfileTab('followers')}
-                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
-                          profileTab === 'followers'
-                            ? 'bg-white text-zinc-900 shadow-2xs'
-                            : 'text-zinc-500 hover:text-zinc-800'
-                        }`}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${profileTab === 'followers'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                          }`}
                       >
                         팔로워 ({followerProfiles.length})
                       </button>
                       <button
                         type="button"
                         onClick={() => setProfileTab('following')}
-                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
-                          profileTab === 'following'
-                            ? 'bg-white text-zinc-900 shadow-2xs'
-                            : 'text-zinc-500 hover:text-zinc-800'
-                        }`}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${profileTab === 'following'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                          }`}
                       >
                         팔로잉 ({followingProfiles.length})
                       </button>
@@ -4114,7 +4123,97 @@ export default function App() {
                       {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
                     </button>
                   </form>
+
+                  {/* 회원탈퇴 */}
+                  <div className="pt-4 mt-4 border-t border-zinc-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteConfirmText('');
+                        setSettingsView('deleteConfirm');
+                      }}
+                      className="w-full py-2.5 rounded-xl border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      회원탈퇴
+                    </button>
+                  </div>
                 </>
+              ) : (
+              /* ================= 회원탈퇴 최종 확인 서브 뷰 ================= */
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('account')}
+                      className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+                      title="뒤로 가기"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <h3 className="text-base font-bold text-red-600">
+                      회원탈퇴
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setShowSettingsModal(false)}
+                    className="p-1 text-zinc-400 hover:text-zinc-700"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-red-50/70 border border-red-100 mb-4">
+                  <p className="text-xs font-semibold text-zinc-900 mb-1.5">
+                    정말 탈퇴하시겠어요?
+                  </p>
+                  <ul className="text-[11px] text-zinc-600 space-y-1 list-disc pl-4">
+                    <li>
+                      모든 할 일, 디데이, 오늘의 한 곡 기록이 즉시 삭제됩니다.
+                    </li>
+                    <li>팔로워·팔로잉 관계와 프로필 정보가 모두 사라집니다.</li>
+                    <li>삭제된 계정과 데이터는 다시 복구할 수 없습니다.</li>
+                  </ul>
+                </div>
+
+                <form onSubmit={handleDeleteAccount} className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-500 mb-1.5">
+                      계속하려면 아래에{' '}
+                      <span className="font-bold text-red-600">탈퇴하기</span>
+                      를 입력해 주세요.
+                    </label>
+                    <input
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      placeholder="탈퇴하기"
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-red-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('account')}
+                      className="py-2.5 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={
+                        deleteConfirmText.trim() !== '탈퇴하기' ||
+                        deletingAccount
+                      }
+                      className="py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors disabled:opacity-40"
+                    >
+                      {deletingAccount ? '탈퇴 처리 중...' : '영구 탈퇴'}
+                    </button>
+                  </div>
+                </form>
+              </>
               )}
 
               {settingsView === 'blocked' && (
@@ -4312,11 +4411,10 @@ export default function App() {
                           key={cat}
                           type="button"
                           onClick={() => setReportCategory(cat)}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium border transition ${
-                            reportCategory === cat
-                              ? 'bg-zinc-900 text-white border-zinc-900'
-                              : 'bg-stone-50 text-zinc-700 border-transparent hover:bg-stone-100'
-                          }`}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium border transition ${reportCategory === cat
+                            ? 'bg-zinc-900 text-white border-zinc-900'
+                            : 'bg-stone-50 text-zinc-700 border-transparent hover:bg-stone-100'
+                            }`}
                         >
                           {cat}
                         </button>
@@ -4370,7 +4468,7 @@ export default function App() {
                       {selectedUserProfile.name}님을 차단할까요?
                     </h4>
                     <p className="text-xs text-zinc-500 leading-relaxed">
-                      차단하면 서로의 팔로우가 즉시 해제되며, 검색과 함께 보기에서 서로 보이지 않게 됩니다.
+                      차단하면 서로의 팔로우가 즉시 해제되며 검색과 함께 보기에서 서로 보이지 않게 됩니다.
                     </p>
                   </div>
 
@@ -4443,22 +4541,20 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSnapshotIdentityMode('handle')}
-                      className={`px-2.5 py-1 rounded-md transition ${
-                        snapshotIdentityMode === 'handle'
-                          ? 'bg-white text-zinc-900 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md transition ${snapshotIdentityMode === 'handle'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
                     >
                       아이디
                     </button>
                     <button
                       type="button"
                       onClick={() => setSnapshotIdentityMode('name')}
-                      className={`px-2.5 py-1 rounded-md transition ${
-                        snapshotIdentityMode === 'name'
-                          ? 'bg-white text-zinc-900 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md transition ${snapshotIdentityMode === 'name'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
                     >
                       닉네임
                     </button>
@@ -4476,14 +4572,12 @@ export default function App() {
                       role="switch"
                       aria-checked={snapshotIncludeDDay}
                       onClick={() => setSnapshotIncludeDDay((prev) => !prev)}
-                      className={`w-9 h-5 rounded-full transition-colors p-0.5 ${
-                        snapshotIncludeDDay ? 'bg-zinc-900' : 'bg-stone-300'
-                      }`}
+                      className={`w-9 h-5 rounded-full transition-colors p-0.5 ${snapshotIncludeDDay ? 'bg-zinc-900' : 'bg-stone-300'
+                        }`}
                     >
                       <span
-                        className={`block w-4 h-4 rounded-full bg-white transition-transform ${
-                          snapshotIncludeDDay ? 'translate-x-4' : 'translate-x-0'
-                        }`}
+                        className={`block w-4 h-4 rounded-full bg-white transition-transform ${snapshotIncludeDDay ? 'translate-x-4' : 'translate-x-0'
+                          }`}
                       />
                     </button>
                   </div>
@@ -4504,14 +4598,12 @@ export default function App() {
                     role="switch"
                     aria-checked={snapshotIncludePrivate}
                     onClick={() => setSnapshotIncludePrivate((prev) => !prev)}
-                    className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 ${
-                      snapshotIncludePrivate ? 'bg-zinc-900' : 'bg-stone-300'
-                    }`}
+                    className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 ${snapshotIncludePrivate ? 'bg-zinc-900' : 'bg-stone-300'
+                      }`}
                   >
                     <span
-                      className={`block w-4 h-4 rounded-full bg-white transition-transform ${
-                        snapshotIncludePrivate ? 'translate-x-4' : 'translate-x-0'
-                      }`}
+                      className={`block w-4 h-4 rounded-full bg-white transition-transform ${snapshotIncludePrivate ? 'translate-x-4' : 'translate-x-0'
+                        }`}
                     />
                   </button>
                 </div>
