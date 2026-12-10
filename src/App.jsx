@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from './supabase';
 import {
   ChevronLeft,
@@ -29,6 +29,8 @@ import {
   AlertTriangle,
   Ban,
   User,
+  Camera,
+  Download,
 } from 'lucide-react';
 
 // 추천 이모지 프리셋
@@ -67,13 +69,24 @@ const formatKoreanDate = (dateStr) => {
   return `${m}월 ${d}일 (${days[date.getDay()]})`;
 };
 
-// D-Day 계산 헬퍼 (오늘 기준)
-const getDDayLabel = (targetDateStr, todayDateStr) => {
+// 스냅샷용 날짜/영문 요일 헬퍼 ('12 / 11', 'FRI')
+const formatSnapshotDateParts = (dateStr) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const engDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  return {
+    dateLabel: `${String(m).padStart(2, '0')} / ${String(d).padStart(2, '0')}`,
+    dayEng: engDays[date.getDay()],
+  };
+};
+
+// D-Day 계산 헬퍼 (기준일 대비 목표일)
+const getDDayLabel = (targetDateStr, baseDateStr) => {
   const [ty, tm, td] = targetDateStr.split('-').map(Number);
-  const [ny, nm, nd] = todayDateStr.split('-').map(Number);
+  const [ny, nm, nd] = baseDateStr.split('-').map(Number);
   const target = new Date(ty, tm - 1, td);
-  const today = new Date(ny, nm - 1, nd);
-  const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+  const base = new Date(ny, nm - 1, nd);
+  const diffDays = Math.round((target - base) / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) return 'D-Day';
   if (diffDays > 0) return `D-${diffDays}`;
@@ -90,7 +103,7 @@ const sortTodos = (list) => {
   });
 };
 
-// iTunes 곡 검색 헬퍼 (배포 환경에서는 Vercel 서버 프록시 사용)
+// iTunes 곡 검색 헬퍼
 const searchItunesSongs = async (term) => {
   const encoded = encodeURIComponent(term);
 
@@ -121,6 +134,399 @@ const readInviteCodeFromUrl = () => {
   return (params.get('invite') || '').trim().replace(/^@+/, '');
 };
 
+// Canvas 텍스트 말줄임 헬퍼
+const truncateCanvasText = (ctx, text, maxWidth) => {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let trimmed = text;
+  while (trimmed.length > 0 && ctx.measureText(`${trimmed}...`).width > maxWidth) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return `${trimmed}...`;
+};
+
+// Canvas 둥근 사각형 경로 헬퍼
+const drawRoundRectPath = (ctx, x, y, w, h, r) => {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+};
+
+// 시안 디자인 기반 고해상도 스냅샷 PNG 생성기
+const renderSnapshotDataUrl = ({
+  identityText,
+  completionRate,
+  dateLabel,
+  dayEng,
+  ddayText,
+  todos,
+  song,
+}) => {
+  const scale = 3; // 고해상도 레티나 출력
+  const width = 360;
+  const padX = 28;
+  const topPad = 26;
+  const bottomPad = 28;
+
+  // 유동 높이 계산 (할 일 개수 & 오늘의 곡 유무에 따라 자연스럽게 확장)
+  const headerHeight = 28;
+  const dateTopGap = 24;
+  const dateHeight = 54;
+  const ddayHeight = ddayText ? 26 : 0;
+  const listTopGap = 32;
+  const itemRowHeight = 32;
+  const emptyListHeight = 36;
+  const listHeight =
+    todos.length > 0 ? todos.length * itemRowHeight : emptyListHeight;
+  const songTopGap = song ? 34 : 0;
+  const songCardHeight = song ? 116 : 0;
+
+  const height =
+    topPad +
+    headerHeight +
+    dateTopGap +
+    dateHeight +
+    ddayHeight +
+    listTopGap +
+    listHeight +
+    songTopGap +
+    songCardHeight +
+    bottomPad;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+
+  const fontStack =
+    '-apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+
+  // 1. 배경 & 외곽 보더
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = '#18181B';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.75, 0.75, width - 1.5, height - 1.5);
+
+  let y = topPad;
+
+  // 2. 최상단 헤더: ● mntd + @handle(또는 닉네임) / 우측 75% + 배터리 아이콘
+  ctx.fillStyle = '#09090B';
+  ctx.beginPath();
+  ctx.arc(padX + 4.5, y + 11, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `700 15px ${fontStack}`;
+  ctx.fillStyle = '#09090B';
+  ctx.textBaseline = 'middle';
+  const logoText = 'mntd';
+  ctx.fillText(logoText, padX + 15, y + 11.5);
+  const logoWidth = ctx.measureText(logoText).width;
+
+  // 배터리 & 달성률 퍼센트 (우측 정렬)
+  const batW = 34;
+  const batH = 16;
+  const batCapW = 2.5;
+  const batCapH = 7;
+  const batX = width - padX - batW - batCapW;
+  const batY = y + 3.5;
+
+  // 배터리 외곽
+  ctx.strokeStyle = '#3F3F46';
+  ctx.lineWidth = 1.5;
+  drawRoundRectPath(ctx, batX, batY, batW, batH, 4);
+  ctx.stroke();
+
+  // 배터리 우측 돌출 단자
+  ctx.fillStyle = '#3F3F46';
+  drawRoundRectPath(
+    ctx,
+    batX + batW + 0.5,
+    batY + (batH - batCapH) / 2,
+    batCapW,
+    batCapH,
+    1.2
+  );
+  ctx.fill();
+
+  // 배터리 내부 게이지 (달성률 비율에 맞춰 채움)
+  const innerPad = 2.5;
+  const maxFillW = batW - innerPad * 2;
+  const fillW = Math.max(0, Math.min(maxFillW, (maxFillW * completionRate) / 100));
+  if (fillW > 0) {
+    ctx.fillStyle = '#18181B';
+    drawRoundRectPath(
+      ctx,
+      batX + innerPad,
+      batY + innerPad,
+      fillW,
+      batH - innerPad * 2,
+      2
+    );
+    ctx.fill();
+  }
+
+  // 달성률 텍스트 (예: 75%)
+  const rateStr = `${completionRate}%`;
+  ctx.font = `700 13.5px ${fontStack}`;
+  ctx.fillStyle = '#27272A';
+  const rateWidth = ctx.measureText(rateStr).width;
+  const rateX = batX - 7 - rateWidth;
+  ctx.fillText(rateStr, rateX, y + 11.5);
+
+  // 사용자 아이디 또는 닉네임
+  if (identityText) {
+    const idX = padX + 15 + logoWidth + 9;
+    const maxIdWidth = Math.max(40, rateX - idX - 10);
+    ctx.font = `400 14.5px ${fontStack}`;
+    ctx.fillStyle = '#3F3F46';
+    const safeId = truncateCanvasText(ctx, identityText, maxIdWidth);
+    ctx.fillText(safeId, idX, y + 11.5);
+  }
+
+  y += headerHeight + dateTopGap;
+
+  // 3. 날짜('12 / 11') + 요일('FRI')
+  ctx.font = `700 44px ${fontStack}`;
+  ctx.fillStyle = '#09090B';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(dateLabel, padX, y + 40);
+  const dateWidth = ctx.measureText(dateLabel).width;
+
+  ctx.font = `700 22px ${fontStack}`;
+  ctx.fillStyle = '#09090B';
+  ctx.fillText(dayEng, padX + dateWidth + 14, y + 40);
+
+  y += dateHeight;
+
+  // 4. 디데이 (등록 및 포함 선택 시)
+  if (ddayText) {
+    ctx.font = `400 15px ${fontStack}`;
+    ctx.fillStyle = '#27272A';
+    ctx.fillText(ddayText, padX + 2, y + 16);
+    y += ddayHeight;
+  }
+
+  y += listTopGap;
+
+  // 5. 오늘 할 일 리스트 (■ 취소선 / □ 미완료)
+  if (todos.length === 0) {
+    ctx.font = `400 14px ${fontStack}`;
+    ctx.fillStyle = '#A1A1AA';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('등록된 할 일이 없습니다.', padX + 2, y + 14);
+    y += emptyListHeight;
+  } else {
+    todos.forEach((todo) => {
+      const boxSize = 10.5;
+      const boxX = padX + 3;
+      const boxY = y + 6;
+
+      if (todo.is_done) {
+        ctx.fillStyle = '#09090B';
+        ctx.fillRect(boxX, boxY, boxSize, boxSize);
+      } else {
+        ctx.strokeStyle = '#18181B';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxSize - 1, boxSize - 1);
+      }
+
+      const textX = boxX + boxSize + 11;
+      const maxTextW = width - padX - textX;
+      ctx.font = `400 15px ${fontStack}`;
+      ctx.fillStyle = '#18181B';
+      ctx.textBaseline = 'middle';
+      const displayTitle = truncateCanvasText(ctx, todo.title, maxTextW);
+      const textCenterY = boxY + boxSize / 2 + 0.5;
+      ctx.fillText(displayTitle, textX, textCenterY);
+
+      if (todo.is_done) {
+        const titleWidth = ctx.measureText(displayTitle).width;
+        ctx.strokeStyle = '#18181B';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(textX - 1, textCenterY);
+        ctx.lineTo(textX + titleWidth + 1, textCenterY);
+        ctx.stroke();
+      }
+
+      y += itemRowHeight;
+    });
+  }
+
+  // 6. 오늘의 한 곡 플레이어 카드 (등록한 경우)
+  if (song) {
+    y += songTopGap;
+    const cardX = padX;
+    const cardW = width - padX * 2;
+    const cardH = songCardHeight;
+
+    ctx.strokeStyle = '#18181B';
+    ctx.lineWidth = 1.5;
+    drawRoundRectPath(ctx, cardX, y, cardW, cardH, 18);
+    ctx.stroke();
+
+    const innerLeft = cardX + 28;
+    const innerRight = cardX + cardW - 28;
+    const innerW = innerRight - innerLeft;
+
+    // 곡 제목 & 가수명
+    ctx.font = `700 13.5px ${fontStack}`;
+    ctx.fillStyle = '#09090B';
+    ctx.textBaseline = 'alphabetic';
+    const safeTrack = truncateCanvasText(ctx, song.track_name, innerW);
+    ctx.fillText(safeTrack, innerLeft, y + 29);
+
+    ctx.font = `400 11px ${fontStack}`;
+    ctx.fillStyle = '#27272A';
+    const safeArtist = truncateCanvasText(ctx, song.artist_name, innerW);
+    ctx.fillText(safeArtist, innerLeft, y + 44);
+
+    // 타임스탬프 & 진행 바 (1:40 —●— 3:15)
+    const barY = y + 60;
+    ctx.font = `500 9.5px ${fontStack}`;
+    ctx.fillStyle = '#27272A';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1:40', cardX + 14, barY);
+
+    const endLabel = '3:15';
+    const endLabelW = ctx.measureText(endLabel).width;
+    ctx.fillText(endLabel, cardX + cardW - 14 - endLabelW, barY);
+
+    const trackStartX = cardX + 42;
+    const trackEndX = cardX + cardW - 42;
+    const trackW = trackEndX - trackStartX;
+    const knobX = trackStartX + trackW * 0.58;
+
+    // 전체 연한 회색 바
+    ctx.strokeStyle = '#A1A1AA';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(trackStartX, barY);
+    ctx.lineTo(trackEndX, barY);
+    ctx.stroke();
+
+    // 진행된 검은 바
+    ctx.strokeStyle = '#09090B';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(trackStartX, barY);
+    ctx.lineTo(knobX, barY);
+    ctx.stroke();
+
+    // 재생 위치 원형 노브
+    ctx.fillStyle = '#09090B';
+    ctx.beginPath();
+    ctx.arc(knobX, barY, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 하단 재생 컨트롤 아이콘 5개 (셔플 / 이전 / 재생원형 / 다음 / 반복)
+    const ctrlY = y + 90;
+    const centerX = cardX + cardW / 2;
+
+    // 1) 가운데 검은 원 + 흰색 재생 삼각형
+    ctx.fillStyle = '#09090B';
+    ctx.beginPath();
+    ctx.arc(centerX, ctrlY, 13.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(centerX - 3.5, ctrlY - 5.5);
+    ctx.lineTo(centerX + 6, ctrlY);
+    ctx.lineTo(centerX - 3.5, ctrlY + 5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2) 이전 곡 (◀◀)
+    const prevX = centerX - 36;
+    ctx.fillStyle = '#09090B';
+    ctx.beginPath();
+    ctx.moveTo(prevX, ctrlY - 5);
+    ctx.lineTo(prevX - 8, ctrlY);
+    ctx.lineTo(prevX, ctrlY + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(prevX + 7, ctrlY - 5);
+    ctx.lineTo(prevX - 1, ctrlY);
+    ctx.lineTo(prevX + 7, ctrlY + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3) 다음 곡 (▶▶)
+    const nextX = centerX + 36;
+    ctx.beginPath();
+    ctx.moveTo(nextX - 7, ctrlY - 5);
+    ctx.lineTo(nextX + 1, ctrlY);
+    ctx.lineTo(nextX - 7, ctrlY + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(nextX, ctrlY - 5);
+    ctx.lineTo(nextX + 8, ctrlY);
+    ctx.lineTo(nextX, ctrlY + 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4) 좌측 셔플 아이콘
+    const shufX = centerX - 78;
+    ctx.strokeStyle = '#09090B';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(shufX - 8, ctrlY - 4);
+    ctx.lineTo(shufX - 3, ctrlY - 4);
+    ctx.lineTo(shufX + 3, ctrlY + 4);
+    ctx.lineTo(shufX + 8, ctrlY + 4);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(shufX - 8, ctrlY + 4);
+    ctx.lineTo(shufX - 3, ctrlY + 4);
+    ctx.lineTo(shufX + 3, ctrlY - 4);
+    ctx.lineTo(shufX + 8, ctrlY - 4);
+    ctx.stroke();
+
+    // 화살표 끝
+    ctx.beginPath();
+    ctx.moveTo(shufX + 5.5, ctrlY - 6.5);
+    ctx.lineTo(shufX + 8.5, ctrlY - 4);
+    ctx.lineTo(shufX + 5.5, ctrlY - 1.5);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(shufX + 5.5, ctrlY + 1.5);
+    ctx.lineTo(shufX + 8.5, ctrlY + 4);
+    ctx.lineTo(shufX + 5.5, ctrlY + 6.5);
+    ctx.stroke();
+
+    // 5) 우측 반복(새로고침 원형 화살표) 아이콘
+    const repX = centerX + 78;
+    ctx.beginPath();
+    ctx.arc(repX, ctrlY, 7.5, -Math.PI * 0.35, Math.PI * 1.35);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(repX + 3.5, ctrlY - 8.5);
+    ctx.lineTo(repX + 6.8, ctrlY - 5.5);
+    ctx.lineTo(repX + 2.8, ctrlY - 4.2);
+    ctx.stroke();
+  }
+
+  return canvas.toDataURL('image/png');
+};
+
 export default function App() {
   const todayStr = useMemo(() => formatDateKey(new Date()), []);
   const tomorrowStr = useMemo(() => addDays(todayStr, 1), [todayStr]);
@@ -134,7 +540,7 @@ export default function App() {
   const [nickname, setNickname] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  // 초대 링크 상태 (URL 또는 localStorage에서 복원)
+  // 초대 링크 상태
   const [pendingInviteCode, setPendingInviteCode] = useState(() => {
     const fromUrl = readInviteCodeFromUrl();
     if (fromUrl) {
@@ -198,7 +604,7 @@ export default function App() {
   // 설정 모달 상태 ('main' | 'account' | 'blocked')
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsView, setSettingsView] = useState('main');
-  const [profileTab, setProfileTab] = useState('followers'); // 'followers' | 'following'
+  const [profileTab, setProfileTab] = useState('followers');
   const [editNicknameInput, setEditNicknameInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [newPasswordInput, setNewPasswordInput] = useState('');
@@ -214,7 +620,7 @@ export default function App() {
     following: 0,
     loading: false,
   });
-  const [userModalView, setUserModalView] = useState('profile'); // 'profile' | 'report' | 'blockConfirm'
+  const [userModalView, setUserModalView] = useState('profile');
   const [reportCategory, setReportCategory] = useState(REPORT_CATEGORIES[0]);
   const [reportReason, setReportReason] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
@@ -232,6 +638,13 @@ export default function App() {
   const [ddayTitleInput, setDdayTitleInput] = useState('');
   const [ddayDateInput, setDdayDateInput] = useState(todayStr);
   const [savingDDay, setSavingDDay] = useState(false);
+
+  // 스냅샷 모달 및 사용자 옵션 상태
+  const [showSnapshotModal, setShowSnapshotModal] = useState(false);
+  const [snapshotIdentityMode, setSnapshotIdentityMode] = useState('handle'); // 'handle' | 'name'
+  const [snapshotIncludeDDay, setSnapshotIncludeDDay] = useState(true);
+  const [snapshotIncludePrivate, setSnapshotIncludePrivate] = useState(true);
+  const [snapshotPreviewUrl, setSnapshotPreviewUrl] = useState('');
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -332,7 +745,7 @@ export default function App() {
     if (recvData) setReceivedInteractions(recvData);
   };
 
-  // 투두 & 하루 한 곡 새로고침 헬퍼 (차단 해제 시 다시 불러오기용)
+  // 투두 & 하루 한 곡 새로고침 헬퍼
   const refreshTodosAndSongs = async () => {
     const [{ data: todosData }, { data: songsData }] = await Promise.all([
       supabase
@@ -534,6 +947,95 @@ export default function App() {
       clearTimeout(timer);
     };
   }, [songQuery, showSongModal]);
+
+  const myUserId = session?.user?.id;
+
+  // 선택된 날짜의 내 할 일
+  const myTodosForDate = useMemo(
+    () =>
+      sortTodos(
+        todos.filter((t) => t.user_id === myUserId && t.date === selectedDate)
+      ),
+    [todos, myUserId, selectedDate]
+  );
+
+  // 선택된 날짜의 내 오늘의 한 곡
+  const mySongForDate = useMemo(
+    () =>
+      dailySongs.find(
+        (s) => s.user_id === myUserId && s.date === selectedDate
+      ) || null,
+    [dailySongs, myUserId, selectedDate]
+  );
+
+  // 스냅샷에 반영할 필터링된 할 일 목록 & 달성률(%) 계산
+  const snapshotFilteredTodos = useMemo(() => {
+    if (snapshotIncludePrivate) return myTodosForDate;
+    return myTodosForDate.filter((t) => !t.is_private);
+  }, [myTodosForDate, snapshotIncludePrivate]);
+
+  const snapshotCompletionRate = useMemo(() => {
+    if (snapshotFilteredTodos.length === 0) return 0;
+    const done = snapshotFilteredTodos.filter((t) => t.is_done).length;
+    return Math.round((done / snapshotFilteredTodos.length) * 100);
+  }, [snapshotFilteredTodos]);
+
+  // 스냅샷 모달이 열리거나 옵션이 바뀔 때마다 Canvas 미리보기 이미지 생성
+  const regenerateSnapshotPreview = useCallback(() => {
+    if (!myProfile) return;
+    const { dateLabel, dayEng } = formatSnapshotDateParts(selectedDate);
+    const identityText =
+      snapshotIdentityMode === 'name'
+        ? myProfile.name || ''
+        : myProfile.handle || myProfile.name || '';
+    const ddayText =
+      myDDay && snapshotIncludeDDay
+        ? `${myDDay.title} ${getDDayLabel(myDDay.target_date, selectedDate)}`
+        : '';
+
+    const dataUrl = renderSnapshotDataUrl({
+      identityText,
+      completionRate: snapshotCompletionRate,
+      dateLabel,
+      dayEng,
+      ddayText,
+      todos: snapshotFilteredTodos,
+      song: mySongForDate,
+    });
+    setSnapshotPreviewUrl(dataUrl);
+  }, [
+    myProfile,
+    selectedDate,
+    snapshotIdentityMode,
+    snapshotIncludeDDay,
+    myDDay,
+    snapshotCompletionRate,
+    snapshotFilteredTodos,
+    mySongForDate,
+  ]);
+
+  useEffect(() => {
+    if (showSnapshotModal) {
+      regenerateSnapshotPreview();
+    }
+  }, [showSnapshotModal, regenerateSnapshotPreview]);
+
+  const handleOpenSnapshotModal = () => {
+    setSnapshotIncludePrivate(true);
+    setSnapshotIncludeDDay(Boolean(myDDay));
+    setShowSnapshotModal(true);
+  };
+
+  const handleDownloadSnapshot = () => {
+    if (!snapshotPreviewUrl) return;
+    const link = document.createElement('a');
+    link.href = snapshotPreviewUrl;
+    link.download = `mntd_${selectedDate}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('스냅샷 이미지가 저장되었어요!');
+  };
 
   // 회원가입 / 로그인 처리
   const handleAuth = async (e) => {
@@ -997,8 +1499,6 @@ export default function App() {
     if (!error) showToast('디데이를 삭제했어요.');
   };
 
-  const myUserId = session?.user?.id;
-
   // 친구 미완료 할 일에 '알림 보내기(찌르기)' 전송
   const handleSendRemind = async (todo, receiver) => {
     if (!myUserId) return;
@@ -1122,15 +1622,6 @@ export default function App() {
       .eq('id', interactionId);
   };
 
-  // 선택된 날짜의 내 오늘의 한 곡
-  const mySongForDate = useMemo(
-    () =>
-      dailySongs.find(
-        (s) => s.user_id === myUserId && s.date === selectedDate
-      ) || null,
-    [dailySongs, myUserId, selectedDate]
-  );
-
   // 오늘의 한 곡 저장 / 변경
   const handleSelectSong = async (track) => {
     if (!myUserId || savingSong) return;
@@ -1249,15 +1740,6 @@ export default function App() {
     unreadAcceptedFollows.length +
     receivedInteractions.filter((i) => !blockedUserIds.includes(i.sender_id))
       .length;
-
-  // 선택된 날짜의 내 할 일
-  const myTodosForDate = useMemo(
-    () =>
-      sortTodos(
-        todos.filter((t) => t.user_id === myUserId && t.date === selectedDate)
-      ),
-    [todos, myUserId, selectedDate]
-  );
 
   // 월간 달성률 계산
   const monthlyCompletion = useMemo(() => {
@@ -2530,6 +3012,18 @@ export default function App() {
                   })}
                 </ul>
               )}
+
+              {/* 1번 시안 위치: 할 일 목록 맨 아래 중앙 '스냅샷 저장' 버튼 */}
+              <div className="pt-4 pb-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleOpenSnapshotModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-stone-100 hover:bg-stone-200/80 text-zinc-700 text-xs font-semibold transition"
+                >
+                  <Camera className="w-3.5 h-3.5 text-zinc-600" />
+                  <span>스냅샷 저장</span>
+                </button>
+              </div>
             </div>
           ) : (
             /* VIEW 2: 함께 보기 모드 */
@@ -2650,7 +3144,6 @@ export default function App() {
                                 </span>
                               </div>
 
-                              {/* 친구 할 일 우측 영역 */}
                               {!isMe && (
                                 <div
                                   className="flex items-center gap-1 shrink-0 relative"
@@ -3307,7 +3800,6 @@ export default function App() {
         {showSettingsModal && myProfile && (
           <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
-              {/* 뷰 6-1: 설정 메인 화면 (하위 항목 미노출) */}
               {settingsView === 'main' && (
                 <>
                   <div className="flex items-center justify-between">
@@ -3483,7 +3975,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* 계정 & 차단된 사용자 메뉴 (누르면 서브페이지로 진입) */}
+                  {/* 계정 & 차단된 사용자 메뉴 */}
                   <div className="rounded-2xl bg-stone-50 border border-stone-200/70 divide-y divide-stone-200/70 overflow-hidden">
                     <button
                       type="button"
@@ -3534,7 +4026,6 @@ export default function App() {
                 </>
               )}
 
-              {/* 뷰 6-2: 계정 서브페이지 (닉네임 변경 · 비밀번호 변경) */}
               {settingsView === 'account' && (
                 <>
                   <div className="flex items-center justify-between">
@@ -3555,7 +4046,6 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* 닉네임 변경 폼 */}
                   <form
                     onSubmit={handleSaveProfile}
                     className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2"
@@ -3587,7 +4077,6 @@ export default function App() {
                     </div>
                   </form>
 
-                  {/* 비밀번호 변경 폼 */}
                   <form
                     onSubmit={handleChangePassword}
                     className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2.5"
@@ -3628,7 +4117,6 @@ export default function App() {
                 </>
               )}
 
-              {/* 뷰 6-3: 차단된 사용자 서브페이지 */}
               {settingsView === 'blocked' && (
                 <>
                   <div className="flex items-center justify-between">
@@ -3721,7 +4209,6 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* 아바타 + 닉네임 + 아이디 + 팔로워/팔로잉 수 */}
                   <div className="flex flex-col items-center text-center space-y-2 pt-1">
                     <div className="w-14 h-14 rounded-full bg-zinc-900 text-white text-xl font-bold flex items-center justify-center">
                       {selectedUserProfile.name?.[0] || 'U'}
@@ -3756,7 +4243,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* 관계 관리 버튼 영역 */}
                   <div className="space-y-2 pt-2 border-t border-stone-100">
                     {isFollowingSelectedUser && (
                       <button
@@ -3884,7 +4370,7 @@ export default function App() {
                       {selectedUserProfile.name}님을 차단할까요?
                     </h4>
                     <p className="text-xs text-zinc-500 leading-relaxed">
-                      차단하면 서로의 팔로우가 즉시 해제되며 검색과 함께 보기에서 서로 보이지 않게 됩니다.
+                      차단하면 서로의 팔로우가 즉시 해제되며, 검색과 함께 보기에서 서로 보이지 않게 됩니다.
                     </p>
                   </div>
 
@@ -3907,6 +4393,139 @@ export default function App() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* 모달 8: 스냅샷 미리보기 & 옵션 설정 & 저장 */}
+        {showSnapshotModal && myProfile && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">스냅샷 저장</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    옵션을 선택하고 오늘의 기록 카드를 이미지로 저장하세요.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSnapshotModal(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700"
+                >
+                  닫기
+                </button>
+              </div>
+
+              {/* 실시간 스냅샷 카드 미리보기 */}
+              <div className="bg-stone-100/90 rounded-2xl p-4 flex justify-center border border-stone-200/70">
+                {snapshotPreviewUrl ? (
+                  <img
+                    src={snapshotPreviewUrl}
+                    alt="스냅샷 미리보기"
+                    className="w-60 max-w-full h-auto shadow-sm bg-white"
+                  />
+                ) : (
+                  <div className="py-16">
+                    <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+                  </div>
+                )}
+              </div>
+
+              {/* 사용자 커스터마이징 옵션 3가지 */}
+              <div className="space-y-2 rounded-2xl bg-stone-50 border border-stone-200/70 p-3">
+                {/* 1) 아이디 vs 닉네임 선택 */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-700">
+                    표시 이름
+                  </span>
+                  <div className="grid grid-cols-2 p-0.5 bg-stone-200/80 rounded-lg text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotIdentityMode('handle')}
+                      className={`px-2.5 py-1 rounded-md transition ${
+                        snapshotIdentityMode === 'handle'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
+                    >
+                      아이디
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotIdentityMode('name')}
+                      className={`px-2.5 py-1 rounded-md transition ${
+                        snapshotIdentityMode === 'name'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
+                    >
+                      닉네임
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2) 디데이 포함 여부 (디데이를 등록한 경우에만 활성 표시) */}
+                {myDDay && (
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/60">
+                    <span className="text-xs font-semibold text-zinc-700">
+                      디데이 포함 ({myDDay.title})
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={snapshotIncludeDDay}
+                      onClick={() => setSnapshotIncludeDDay((prev) => !prev)}
+                      className={`w-9 h-5 rounded-full transition-colors p-0.5 ${
+                        snapshotIncludeDDay ? 'bg-zinc-900' : 'bg-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                          snapshotIncludeDDay ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {/* 3) '나만 보기' 할 일 포함 여부 (달성률 실시간 연동) */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/60">
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-700">
+                      ‘나만 보기’ 할 일 포함
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      달성률도 선택된 할 일 기준으로 자동 계산됩니다
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={snapshotIncludePrivate}
+                    onClick={() => setSnapshotIncludePrivate((prev) => !prev)}
+                    className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 ${
+                      snapshotIncludePrivate ? 'bg-zinc-900' : 'bg-stone-300'
+                    }`}
+                  >
+                    <span
+                      className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                        snapshotIncludePrivate ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* 저장하기 버튼 */}
+              <button
+                type="button"
+                onClick={handleDownloadSnapshot}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                이미지로 저장하기
+              </button>
             </div>
           </div>
         )}
