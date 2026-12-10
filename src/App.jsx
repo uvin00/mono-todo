@@ -3883,7 +3883,7 @@ export default function App() {
                           : 'text-zinc-500 hover:text-zinc-800'
                           }`}
                       >
-                        팔로워 ({followerProfiles.length})
+                        팔로워 {followerProfiles.length}
                       </button>
                       <button
                         type="button"
@@ -3893,7 +3893,7 @@ export default function App() {
                           : 'text-zinc-500 hover:text-zinc-800'
                           }`}
                       >
-                        팔로잉 ({followingProfiles.length})
+                        팔로잉 {followingProfiles.length}
                       </button>
                     </div>
 
