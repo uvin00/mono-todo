@@ -28,6 +28,7 @@ import {
   Link2,
   AlertTriangle,
   Ban,
+  User,
 } from 'lucide-react';
 
 // 추천 이모지 프리셋
@@ -158,6 +159,7 @@ export default function App() {
   const [outgoingFollows, setOutgoingFollows] = useState([]);
   const [incomingFollows, setIncomingFollows] = useState([]);
   const [blockedUserIds, setBlockedUserIds] = useState([]);
+  const [blockedUsersList, setBlockedUsersList] = useState([]);
   const [todos, setTodos] = useState([]);
   const [dailySongs, setDailySongs] = useState([]);
   const [myDDay, setMyDDay] = useState(null);
@@ -193,11 +195,16 @@ export default function App() {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
-  // 설정 모달 (내 프로필 + 친구 초대 링크 복사 + 로그아웃) 상태
+  // 설정 모달 상태 ('main' | 'account' | 'blocked')
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsView, setSettingsView] = useState('main');
   const [profileTab, setProfileTab] = useState('followers'); // 'followers' | 'following'
   const [editNicknameInput, setEditNicknameInput] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [unblockingUserId, setUnblockingUserId] = useState(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   // 상대방 프로필 & 신고 & 차단 모달 상태
@@ -231,7 +238,7 @@ export default function App() {
     setTimeout(() => setToastMessage(''), 2400);
   };
 
-  // 초대 상태 정리 헬퍼 (URL 쿼리 및 localStorage 비우기)
+  // 초대 상태 정리 헬퍼
   const clearPendingInvite = () => {
     setPendingInviteCode('');
     try {
@@ -245,7 +252,7 @@ export default function App() {
     }
   };
 
-  // 프로필 목록 새로고침 헬퍼 (DB RESTRICTIVE 정책에 의해 양방향 차단된 유저는 자동 제외됨)
+  // 프로필 목록 새로고침 헬퍼
   const refreshProfiles = async (userId) => {
     const { data: profilesData } = await supabase
       .from('profiles')
@@ -259,15 +266,31 @@ export default function App() {
     }
   };
 
-  // 내가 차단한 목록 새로고침 헬퍼 (RLS: blocker_id = auth.uid()만 조회 가능)
+  // 내가 차단한 목록 및 프로필 새로고침 헬퍼
   const refreshBlocks = async (userId) => {
-    const { data, error } = await supabase
-      .from('user_blocks')
-      .select('blocked_id')
-      .eq('blocker_id', userId);
+    const [{ data: rawBlocks }, { data: rpcUsers, error: rpcError }] =
+      await Promise.all([
+        supabase
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', userId),
+        supabase.rpc('get_my_blocked_users'),
+      ]);
 
-    if (!error && data) {
-      setBlockedUserIds(data.map((row) => row.blocked_id));
+    if (rawBlocks) {
+      setBlockedUserIds(rawBlocks.map((row) => row.blocked_id));
+    }
+
+    if (!rpcError && Array.isArray(rpcUsers)) {
+      setBlockedUsersList(rpcUsers);
+    } else if (rawBlocks) {
+      setBlockedUsersList(
+        rawBlocks.map((row) => ({
+          id: row.blocked_id,
+          name: '차단된 사용자',
+          handle: '',
+        }))
+      );
     }
   };
 
@@ -309,6 +332,21 @@ export default function App() {
     if (recvData) setReceivedInteractions(recvData);
   };
 
+  // 투두 & 하루 한 곡 새로고침 헬퍼 (차단 해제 시 다시 불러오기용)
+  const refreshTodosAndSongs = async () => {
+    const [{ data: todosData }, { data: songsData }] = await Promise.all([
+      supabase
+        .from('todos')
+        .select('*')
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true }),
+      supabase.from('daily_songs').select('*'),
+    ]);
+
+    if (todosData) setTodos(sortTodos(todosData));
+    if (songsData) setDailySongs(songsData);
+  };
+
   // 1. 초기 세션 확인 및 로그인 상태 구독
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -325,7 +363,7 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. 로그인 시 프로필, 투두, 하루 한 곡, 디데이, 팔로우, 인터랙션, 차단 데이터 불러오기 + 실시간 구독
+  // 2. 로그인 시 데이터 불러오기 + 실시간 구독
   useEffect(() => {
     if (!session?.user) {
       setMyProfile(null);
@@ -335,6 +373,7 @@ export default function App() {
       setOutgoingFollows([]);
       setIncomingFollows([]);
       setBlockedUserIds([]);
+      setBlockedUsersList([]);
       setSentReactions([]);
       setReceivedInteractions([]);
       return;
@@ -532,23 +571,29 @@ export default function App() {
 
   const handleLogout = async () => {
     setShowSettingsModal(false);
+    setSettingsView('main');
     await supabase.auth.signOut();
     showToast('로그아웃되었습니다.');
   };
 
-  // 설정 모달 열기 & 저장
+  // 설정 모달 열기
   const openSettingsModal = (initialTab = 'followers') => {
     if (!myProfile) return;
+    setSettingsView('main');
     setEditNicknameInput(myProfile.name || '');
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
     setProfileTab(initialTab);
     setCopiedInvite(false);
     if (session?.user?.id) {
       refreshFollows(session.user.id);
       refreshProfiles(session.user.id);
+      refreshBlocks(session.user.id);
     }
     setShowSettingsModal(true);
   };
 
+  // 닉네임 변경
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     const trimmedName = editNicknameInput.trim();
@@ -572,6 +617,63 @@ export default function App() {
       showToast('닉네임 변경에 실패했어요: ' + (err.message || '권한 확인 필요'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // 비밀번호 변경
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (newPasswordInput.length < 6) {
+      showToast('비밀번호는 6자 이상 입력해 주세요.');
+      return;
+    }
+    if (newPasswordInput !== confirmPasswordInput) {
+      showToast('새 비밀번호가 서로 일치하지 않아요.');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPasswordInput,
+      });
+
+      if (error) throw error;
+
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+      showToast('비밀번호가 안전하게 변경되었어요.');
+    } catch (err) {
+      showToast('비밀번호 변경에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  // 차단 해제 처리
+  const handleUnblockUser = async (blockedUser) => {
+    if (!myUserId || !blockedUser || unblockingUserId) return;
+    setUnblockingUserId(blockedUser.id);
+
+    try {
+      const { error } = await supabase
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', myUserId)
+        .eq('blocked_id', blockedUser.id);
+
+      if (error) throw error;
+
+      setBlockedUserIds((prev) => prev.filter((id) => id !== blockedUser.id));
+      setBlockedUsersList((prev) =>
+        prev.filter((item) => item.id !== blockedUser.id)
+      );
+      await Promise.all([refreshProfiles(myUserId), refreshTodosAndSongs()]);
+      showToast(`${blockedUser.name}님의 차단을 해제했어요.`);
+    } catch (err) {
+      showToast('차단 해제에 실패했어요: ' + (err.message || '오류 발생'));
+    } finally {
+      setUnblockingUserId(null);
     }
   };
 
@@ -604,7 +706,7 @@ export default function App() {
     }
   };
 
-  // 상대방 프로필 모달에서 언팔로우 (내가 상대를 팔로우 취소)
+  // 상대방 프로필 모달에서 언팔로우
   const handleUnfollowTargetUser = async () => {
     if (!selectedUserProfile || !myUserId || processingUserAction) return;
     const targetId = selectedUserProfile.id;
@@ -634,7 +736,7 @@ export default function App() {
     }
   };
 
-  // 상대방 프로필 모달에서 팔로워 삭제 (상대가 나를 팔로우하는 관계 삭제)
+  // 상대방 프로필 모달에서 팔로워 삭제
   const handleRemoveFollowerUser = async () => {
     if (!selectedUserProfile || !myUserId || processingUserAction) return;
     const targetId = selectedUserProfile.id;
@@ -664,7 +766,7 @@ export default function App() {
     }
   };
 
-  // 상대방 신고 제출 (탈퇴 후에도 운영 확인이 가능하도록 스냅샷 컬럼 함께 저장)
+  // 상대방 신고 제출
   const handleSubmitReport = async (e) => {
     e.preventDefault();
     if (!selectedUserProfile || !myUserId || submittingReport) return;
@@ -698,7 +800,7 @@ export default function App() {
     }
   };
 
-  // 상대방 차단하기 (DB 트리거가 양방향 accepted/pending 팔로우를 자동 영구 삭제함)
+  // 상대방 차단하기
   const handleBlockTargetUser = async () => {
     if (!selectedUserProfile || !myUserId || processingUserAction) return;
     const target = selectedUserProfile;
@@ -715,9 +817,21 @@ export default function App() {
 
       if (blockError) throw blockError;
 
-      // 로컬 상태 즉시 동기화 (DB 트리거에 의해 양방향 follows 및 pending 요청도 이미 삭제됨)
       setBlockedUserIds((prev) =>
         prev.includes(target.id) ? prev : [...prev, target.id]
+      );
+      setBlockedUsersList((prev) =>
+        prev.some((u) => u.id === target.id)
+          ? prev
+          : [
+              {
+                id: target.id,
+                name: target.name,
+                handle: target.handle,
+                blocked_at: new Date().toISOString(),
+              },
+              ...prev,
+            ]
       );
       setOutgoingFollows((prev) =>
         prev.filter((f) => f.following_id !== target.id)
@@ -1635,7 +1749,7 @@ export default function App() {
     [friendSearchQuery]
   );
 
-  // 친구 검색 필터링 (차단된 사용자 제외 - 서로 검색 안 됨)
+  // 친구 검색 필터링 (차단된 사용자 제외)
   const searchableUsers = useMemo(() => {
     if (!cleanedSearchKeyword) return [];
     const isHandleOnlySearch = friendSearchQuery.trim().startsWith('@');
@@ -3189,223 +3303,401 @@ export default function App() {
           </div>
         )}
 
-        {/* 모달 6: 설정 (내 프로필 + 팔로워/팔로잉 + 친구 초대 링크 복사 + 로그아웃) */}
+        {/* 모달 6: 설정 (메인 / 계정 서브페이지 / 차단된 사용자 서브페이지) */}
         {showSettingsModal && myProfile && (
           <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-zinc-900">설정</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowSettingsModal(false)}
-                  className="text-xs text-zinc-400 hover:text-zinc-700"
-                >
-                  닫기
-                </button>
-              </div>
-
-              {/* 아바타 + 핸들 + 팔로워/팔로잉 카운터 */}
-              <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-stone-50 border border-stone-100">
-                <div className="w-12 h-12 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
-                  {myProfile.name?.[0] || 'U'}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-zinc-900 truncate">
-                    {myProfile.name}
-                  </p>
-                  <p className="text-[11px] text-zinc-400 truncate">
-                    {myProfile.handle}
-                  </p>
-
-                  <div className="flex items-center gap-3 mt-1.5">
+              {/* 뷰 6-1: 설정 메인 화면 (하위 항목 미노출) */}
+              {settingsView === 'main' && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-zinc-900">설정</h3>
                     <button
                       type="button"
-                      onClick={() => setProfileTab('followers')}
-                      className={`text-xs transition ${
-                        profileTab === 'followers'
-                          ? 'font-bold text-zinc-900'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
+                      onClick={() => setShowSettingsModal(false)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
                     >
-                      팔로워{' '}
-                      <span className="font-bold text-zinc-900">
-                        {followerProfiles.length}
-                      </span>
+                      닫기
                     </button>
-                    <span className="text-zinc-300 text-xs">·</span>
+                  </div>
+
+                  {/* 아바타 + 핸들 + 팔로워/팔로잉 카운터 */}
+                  <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-stone-50 border border-stone-100">
+                    <div className="w-12 h-12 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
+                      {myProfile.name?.[0] || 'U'}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-zinc-900 truncate">
+                        {myProfile.name}
+                      </p>
+                      <p className="text-[11px] text-zinc-400 truncate">
+                        {myProfile.handle}
+                      </p>
+
+                      <div className="flex items-center gap-3 mt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setProfileTab('followers')}
+                          className={`text-xs transition ${
+                            profileTab === 'followers'
+                              ? 'font-bold text-zinc-900'
+                              : 'text-zinc-500 hover:text-zinc-800'
+                          }`}
+                        >
+                          팔로워{' '}
+                          <span className="font-bold text-zinc-900">
+                            {followerProfiles.length}
+                          </span>
+                        </button>
+                        <span className="text-zinc-300 text-xs">·</span>
+                        <button
+                          type="button"
+                          onClick={() => setProfileTab('following')}
+                          className={`text-xs transition ${
+                            profileTab === 'following'
+                              ? 'font-bold text-zinc-900'
+                              : 'text-zinc-500 hover:text-zinc-800'
+                          }`}
+                        >
+                          팔로잉{' '}
+                          <span className="font-bold text-zinc-900">
+                            {followingProfiles.length}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 팔로워 / 팔로잉 리스트 탭 */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setProfileTab('followers')}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
+                          profileTab === 'followers'
+                            ? 'bg-white text-zinc-900 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        팔로워 ({followerProfiles.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setProfileTab('following')}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
+                          profileTab === 'following'
+                            ? 'bg-white text-zinc-900 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        팔로잉 ({followingProfiles.length})
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                      {profileTab === 'followers' ? (
+                        followerProfiles.length === 0 ? (
+                          <p className="text-xs text-zinc-400 text-center py-5">
+                            아직 팔로워가 없습니다.
+                          </p>
+                        ) : (
+                          followerProfiles.map((user) => (
+                            <button
+                              key={user.id}
+                              type="button"
+                              onClick={() => openUserProfileModal(user)}
+                              className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
+                            >
+                              <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                                {user.name?.[0] || 'U'}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                                  {user.name}
+                                </p>
+                                <p className="text-[11px] text-zinc-400 truncate">
+                                  {user.handle}
+                                </p>
+                              </div>
+                            </button>
+                          ))
+                        )
+                      ) : followingProfiles.length === 0 ? (
+                        <p className="text-xs text-zinc-400 text-center py-5">
+                          아직 팔로잉 중인 친구가 없습니다.
+                        </p>
+                      ) : (
+                        followingProfiles.map((user) => (
+                          <button
+                            key={user.id}
+                            type="button"
+                            onClick={() => openUserProfileModal(user)}
+                            className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
+                          >
+                            <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                                {user.name}
+                              </p>
+                              <p className="text-[11px] text-zinc-400 truncate">
+                                {user.handle}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 친구 초대 링크 공유 카드 */}
+                  <div className="p-3 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                        <Link2 className="w-3.5 h-3.5 text-zinc-600" />
+                        친구 초대 링크
+                      </span>
+                      <span className="text-[10px] text-zinc-400">
+                        링크로 접속 시 바로 팔로우 신청
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value={myInviteUrl}
+                        onFocus={(e) => e.target.select()}
+                        className="flex-1 text-[11px] text-zinc-500 bg-white border border-stone-200 rounded-xl px-2.5 py-2 outline-none truncate"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteLink}
+                        className="px-3 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition shrink-0 whitespace-nowrap"
+                      >
+                        {copiedInvite ? '복사됨 ✓' : '링크 복사'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 계정 & 차단된 사용자 메뉴 (누르면 서브페이지로 진입) */}
+                  <div className="rounded-2xl bg-stone-50 border border-stone-200/70 divide-y divide-stone-200/70 overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => setProfileTab('following')}
-                      className={`text-xs transition ${
-                        profileTab === 'following'
-                          ? 'font-bold text-zinc-900'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
+                      onClick={() => setSettingsView('account')}
+                      className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-stone-100/80 transition text-left"
                     >
-                      팔로잉{' '}
-                      <span className="font-bold text-zinc-900">
-                        {followingProfiles.length}
+                      <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                        <User className="w-3.5 h-3.5 text-zinc-500" />
+                        계정
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-zinc-400" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (myUserId) refreshBlocks(myUserId);
+                        setSettingsView('blocked');
+                      }}
+                      className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-stone-100/80 transition text-left"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                        <Ban className="w-3.5 h-3.5 text-zinc-500" />
+                        차단된 사용자
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {blockedUserIds.length > 0 && (
+                          <span className="text-[11px] font-semibold text-zinc-500 bg-stone-200/80 px-1.5 py-0.5 rounded-full">
+                            {blockedUserIds.length}
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-zinc-400" />
                       </span>
                     </button>
                   </div>
-                </div>
-              </div>
 
-              {/* 팔로워 / 팔로잉 리스트 탭 */}
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setProfileTab('followers')}
-                    className={`py-1.5 text-xs font-semibold rounded-lg transition ${
-                      profileTab === 'followers'
-                        ? 'bg-white text-zinc-900 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    팔로워 ({followerProfiles.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProfileTab('following')}
-                    className={`py-1.5 text-xs font-semibold rounded-lg transition ${
-                      profileTab === 'following'
-                        ? 'bg-white text-zinc-900 shadow-2xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    팔로잉 ({followingProfiles.length})
-                  </button>
-                </div>
+                  {/* 로그아웃 버튼 */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-rose-50 text-zinc-600 hover:text-rose-600 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      로그아웃
+                    </button>
+                  </div>
+                </>
+              )}
 
-                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
-                  {profileTab === 'followers' ? (
-                    followerProfiles.length === 0 ? (
-                      <p className="text-xs text-zinc-400 text-center py-5">
-                        아직 팔로워가 없습니다.
-                      </p>
-                    ) : (
-                      followerProfiles.map((user) => (
-                        <button
-                          key={user.id}
-                          type="button"
-                          onClick={() => openUserProfileModal(user)}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
-                        >
-                          <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
-                            {user.name?.[0] || 'U'}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
-                              {user.name}
-                            </p>
-                            <p className="text-[11px] text-zinc-400 truncate">
-                              {user.handle}
-                            </p>
-                          </div>
-                        </button>
-                      ))
-                    )
-                  ) : followingProfiles.length === 0 ? (
-                    <p className="text-xs text-zinc-400 text-center py-5">
-                      아직 팔로잉 중인 친구가 없습니다.
-                    </p>
-                  ) : (
-                    followingProfiles.map((user) => (
+              {/* 뷰 6-2: 계정 서브페이지 (닉네임 변경 · 비밀번호 변경) */}
+              {settingsView === 'account' && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('main')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      계정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(false)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      닫기
+                    </button>
+                  </div>
+
+                  {/* 닉네임 변경 폼 */}
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2"
+                  >
+                    <label className="block text-xs font-bold text-zinc-800">
+                      닉네임 변경
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        required
+                        maxLength={20}
+                        value={editNicknameInput}
+                        onChange={(e) => setEditNicknameInput(e.target.value)}
+                        placeholder="새 닉네임 입력"
+                        className="flex-1 text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
+                      />
                       <button
-                        key={user.id}
-                        type="button"
-                        onClick={() => openUserProfileModal(user)}
-                        className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
+                        type="submit"
+                        disabled={
+                          savingProfile ||
+                          !editNicknameInput.trim() ||
+                          editNicknameInput.trim() === myProfile.name
+                        }
+                        className="px-3.5 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 disabled:opacity-40 transition shrink-0"
                       >
-                        <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
-                          {user.name?.[0] || 'U'}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
-                            {user.name}
-                          </p>
-                          <p className="text-[11px] text-zinc-400 truncate">
-                            {user.handle}
-                          </p>
-                        </div>
+                        {savingProfile ? '저장 중' : '변경'}
                       </button>
-                    ))
-                  )}
-                </div>
-              </div>
+                    </div>
+                  </form>
 
-              {/* 친구 초대 링크 공유 카드 */}
-              <div className="p-3 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                    <Link2 className="w-3.5 h-3.5 text-zinc-600" />
-                    친구 초대 링크
-                  </span>
-                  <span className="text-[10px] text-zinc-400">
-                    링크로 접속 시 바로 팔로우 신청
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    readOnly
-                    value={myInviteUrl}
-                    onFocus={(e) => e.target.select()}
-                    className="flex-1 text-[11px] text-zinc-500 bg-white border border-stone-200 rounded-xl px-2.5 py-2 outline-none truncate"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCopyInviteLink}
-                    className="px-3 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition shrink-0 whitespace-nowrap"
+                  {/* 비밀번호 변경 폼 */}
+                  <form
+                    onSubmit={handleChangePassword}
+                    className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2.5"
                   >
-                    {copiedInvite ? '복사됨 ✓' : '링크 복사'}
-                  </button>
-                </div>
-              </div>
+                    <label className="block text-xs font-bold text-zinc-800">
+                      비밀번호 변경
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPasswordInput}
+                      onChange={(e) => setNewPasswordInput(e.target.value)}
+                      placeholder="새 비밀번호 (6자 이상)"
+                      className="w-full text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmPasswordInput}
+                      onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                      placeholder="새 비밀번호 확인"
+                      className="w-full text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        savingPassword ||
+                        newPasswordInput.length < 6 ||
+                        newPasswordInput !== confirmPasswordInput
+                      }
+                      className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 disabled:opacity-40 transition"
+                    >
+                      {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
+                    </button>
+                  </form>
+                </>
+              )}
 
-              {/* 닉네임 변경 폼 */}
-              <form onSubmit={handleSaveProfile} className="space-y-1.5">
-                <label className="block text-xs font-medium text-zinc-600">
-                  닉네임 변경
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    required
-                    maxLength={20}
-                    value={editNicknameInput}
-                    onChange={(e) => setEditNicknameInput(e.target.value)}
-                    placeholder="새 닉네임 입력"
-                    className="flex-1 text-xs bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3 py-2.5 outline-none transition"
-                  />
-                  <button
-                    type="submit"
-                    disabled={
-                      savingProfile ||
-                      !editNicknameInput.trim() ||
-                      editNicknameInput.trim() === myProfile.name
-                    }
-                    className="px-3.5 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 disabled:opacity-40 transition shrink-0"
-                  >
-                    {savingProfile ? '저장 중' : '변경'}
-                  </button>
-                </div>
-              </form>
+              {/* 뷰 6-3: 차단된 사용자 서브페이지 */}
+              {settingsView === 'blocked' && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('main')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      차단된 사용자
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(false)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      닫기
+                    </button>
+                  </div>
 
-              {/* 로그아웃 버튼 */}
-              <div className="pt-2 border-t border-stone-100">
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-rose-50 text-zinc-600 hover:text-rose-600 text-xs font-semibold transition flex items-center justify-center gap-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  로그아웃
-                </button>
-              </div>
+                  <p className="text-[11px] text-zinc-400">
+                    차단을 해제하더라도 이전에 끊어진 팔로우 관계는 자동으로 복구되지 않습니다.
+                  </p>
+
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                    {blockedUsersList.length === 0 ? (
+                      <div className="py-10 text-center">
+                        <p className="text-xs text-zinc-400">
+                          차단된 사용자가 없습니다.
+                        </p>
+                      </div>
+                    ) : (
+                      blockedUsersList.map((user) => (
+                        <div
+                          key={user.id}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200/70"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-stone-200 text-zinc-700 flex items-center justify-center text-xs font-bold shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-zinc-800 truncate">
+                                {user.name}
+                              </p>
+                              {user.handle && (
+                                <p className="text-[11px] text-zinc-400 truncate">
+                                  {user.handle}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={unblockingUserId === user.id}
+                            onClick={() => handleUnblockUser(user)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-zinc-700 text-[11px] font-semibold transition shrink-0 disabled:opacity-50"
+                          >
+                            {unblockingUserId === user.id
+                              ? '해제 중'
+                              : '차단 해제'}
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -3592,7 +3884,7 @@ export default function App() {
                       {selectedUserProfile.name}님을 차단할까요?
                     </h4>
                     <p className="text-xs text-zinc-500 leading-relaxed">
-                      차단하면 서로의 팔로우가 즉시 해제되며, 검색과 함께 보기에서 서로 보이지 않게 됩니다.
+                      차단하면 서로의 팔로우가 즉시 해제되며 검색과 함께 보기에서 서로 보이지 않게 됩니다.
                     </p>
                   </div>
 
