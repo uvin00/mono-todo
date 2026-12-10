@@ -166,12 +166,13 @@ const renderSnapshotDataUrl = ({
   todos,
   song,
 }) => {
-  const scale = 3;
+  const scale = 3; // 고해상도 레티나 출력
   const width = 360;
   const padX = 28;
   const topPad = 26;
   const bottomPad = 28;
 
+  // 유동 높이 계산 (할 일 개수 & 오늘의 곡 유무에 따라 자연스럽게 확장)
   const headerHeight = 28;
   const dateTopGap = 24;
   const dateHeight = 54;
@@ -228,6 +229,7 @@ const renderSnapshotDataUrl = ({
   ctx.fillText(logoText, padX + 15, y + 11.5);
   const logoWidth = ctx.measureText(logoText).width;
 
+  // 배터리 & 달성률 퍼센트 (우측 정렬)
   const batW = 34;
   const batH = 16;
   const batCapW = 2.5;
@@ -235,11 +237,13 @@ const renderSnapshotDataUrl = ({
   const batX = width - padX - batW - batCapW;
   const batY = y + 3.5;
 
+  // 배터리 외곽
   ctx.strokeStyle = '#3F3F46';
   ctx.lineWidth = 1.5;
   drawRoundRectPath(ctx, batX, batY, batW, batH, 4);
   ctx.stroke();
 
+  // 배터리 우측 돌출 단자
   ctx.fillStyle = '#3F3F46';
   drawRoundRectPath(
     ctx,
@@ -251,6 +255,7 @@ const renderSnapshotDataUrl = ({
   );
   ctx.fill();
 
+  // 배터리 내부 게이지 (달성률 비율에 맞춰 채움)
   const innerPad = 2.5;
   const maxFillW = batW - innerPad * 2;
   const fillW = Math.max(0, Math.min(maxFillW, (maxFillW * completionRate) / 100));
@@ -267,6 +272,7 @@ const renderSnapshotDataUrl = ({
     ctx.fill();
   }
 
+  // 달성률 텍스트 (예: 75%)
   const rateStr = `${completionRate}%`;
   ctx.font = `700 13.5px ${fontStack}`;
   ctx.fillStyle = '#27272A';
@@ -274,6 +280,7 @@ const renderSnapshotDataUrl = ({
   const rateX = batX - 7 - rateWidth;
   ctx.fillText(rateStr, rateX, y + 11.5);
 
+  // 사용자 아이디 또는 닉네임
   if (identityText) {
     const idX = padX + 15 + logoWidth + 9;
     const maxIdWidth = Math.max(40, rateX - idX - 10);
@@ -369,6 +376,7 @@ const renderSnapshotDataUrl = ({
     const innerRight = cardX + cardW - 28;
     const innerW = innerRight - innerLeft;
 
+    // 곡 제목 & 가수명
     ctx.font = `700 13.5px ${fontStack}`;
     ctx.fillStyle = '#09090B';
     ctx.textBaseline = 'alphabetic';
@@ -380,6 +388,7 @@ const renderSnapshotDataUrl = ({
     const safeArtist = truncateCanvasText(ctx, song.artist_name, innerW);
     ctx.fillText(safeArtist, innerLeft, y + 44);
 
+    // 타임스탬프 & 진행 바 (1:40 —●— 3:15)
     const barY = y + 60;
     ctx.font = `500 9.5px ${fontStack}`;
     ctx.fillStyle = '#27272A';
@@ -395,6 +404,7 @@ const renderSnapshotDataUrl = ({
     const trackW = trackEndX - trackStartX;
     const knobX = trackStartX + trackW * 0.58;
 
+    // 전체 연한 회색 바
     ctx.strokeStyle = '#A1A1AA';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
@@ -403,6 +413,7 @@ const renderSnapshotDataUrl = ({
     ctx.lineTo(trackEndX, barY);
     ctx.stroke();
 
+    // 진행된 검은 바
     ctx.strokeStyle = '#09090B';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -410,14 +421,17 @@ const renderSnapshotDataUrl = ({
     ctx.lineTo(knobX, barY);
     ctx.stroke();
 
+    // 재생 위치 원형 노브
     ctx.fillStyle = '#09090B';
     ctx.beginPath();
     ctx.arc(knobX, barY, 4.2, 0, Math.PI * 2);
     ctx.fill();
 
+    // 하단 재생 컨트롤 아이콘 5개 (셔플 / 이전 / 재생원형 / 다음 / 반복)
     const ctrlY = y + 90;
     const centerX = cardX + cardW / 2;
 
+    // 1) 가운데 검은 원 + 흰색 재생 삼각형
     ctx.fillStyle = '#09090B';
     ctx.beginPath();
     ctx.arc(centerX, ctrlY, 13.5, 0, Math.PI * 2);
@@ -431,6 +445,7 @@ const renderSnapshotDataUrl = ({
     ctx.closePath();
     ctx.fill();
 
+    // 2) 이전 곡 (◀◀)
     const prevX = centerX - 36;
     ctx.fillStyle = '#09090B';
     ctx.beginPath();
@@ -447,6 +462,7 @@ const renderSnapshotDataUrl = ({
     ctx.closePath();
     ctx.fill();
 
+    // 3) 다음 곡 (▶▶)
     const nextX = centerX + 36;
     ctx.beginPath();
     ctx.moveTo(nextX - 7, ctrlY - 5);
@@ -462,6 +478,7 @@ const renderSnapshotDataUrl = ({
     ctx.closePath();
     ctx.fill();
 
+    // 4) 좌측 셔플 아이콘
     const shufX = centerX - 78;
     ctx.strokeStyle = '#09090B';
     ctx.lineWidth = 1.6;
@@ -481,6 +498,7 @@ const renderSnapshotDataUrl = ({
     ctx.lineTo(shufX + 8, ctrlY - 4);
     ctx.stroke();
 
+    // 화살표 끝
     ctx.beginPath();
     ctx.moveTo(shufX + 5.5, ctrlY - 6.5);
     ctx.lineTo(shufX + 8.5, ctrlY - 4);
@@ -493,6 +511,7 @@ const renderSnapshotDataUrl = ({
     ctx.lineTo(shufX + 5.5, ctrlY + 6.5);
     ctx.stroke();
 
+    // 5) 우측 반복(새로고침 원형 화살표) 아이콘
     const repX = centerX + 78;
     ctx.beginPath();
     ctx.arc(repX, ctrlY, 7.5, -Math.PI * 0.35, Math.PI * 1.35);
@@ -582,7 +601,7 @@ export default function App() {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
-  // 설정 모달 상태 ('main' | 'account' | 'blocked' | 'deleteConfirm')
+  // 설정 모달 상태 ('main' | 'account' | 'blocked')
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsView, setSettingsView] = useState('main');
   const [profileTab, setProfileTab] = useState('followers');
@@ -591,8 +610,6 @@ export default function App() {
   const [newPasswordInput, setNewPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [deletingAccount, setDeletingAccount] = useState(false);
   const [unblockingUserId, setUnblockingUserId] = useState(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
@@ -624,7 +641,7 @@ export default function App() {
 
   // 스냅샷 모달 및 사용자 옵션 상태
   const [showSnapshotModal, setShowSnapshotModal] = useState(false);
-  const [snapshotIdentityMode, setSnapshotIdentityMode] = useState('handle');
+  const [snapshotIdentityMode, setSnapshotIdentityMode] = useState('handle'); // 'handle' | 'name'
   const [snapshotIncludeDDay, setSnapshotIncludeDDay] = useState(true);
   const [snapshotIncludePrivate, setSnapshotIncludePrivate] = useState(true);
   const [snapshotPreviewUrl, setSnapshotPreviewUrl] = useState('');
@@ -1068,7 +1085,6 @@ export default function App() {
     setEditNicknameInput(myProfile.name || '');
     setNewPasswordInput('');
     setConfirmPasswordInput('');
-    setDeleteConfirmText('');
     setProfileTab(initialTab);
     setCopiedInvite(false);
     if (session?.user?.id) {
@@ -1133,30 +1149,6 @@ export default function App() {
       showToast('비밀번호 변경에 실패했어요: ' + (err.message || '오류 발생'));
     } finally {
       setSavingPassword(false);
-    }
-  };
-
-  // 회원탈퇴 처리
-  const handleDeleteAccount = async (e) => {
-    e.preventDefault();
-    if (deleteConfirmText.trim() !== '탈퇴하기' || deletingAccount) return;
-
-    setDeletingAccount(true);
-    try {
-      const { error } = await supabase.rpc('delete_my_account');
-      if (error) throw error;
-
-      setShowSettingsModal(false);
-      setSettingsView('main');
-      setDeleteConfirmText('');
-      clearPendingInvite();
-      await supabase.auth.signOut();
-      setSession(null);
-      showToast('회원탈퇴가 완료되었습니다.');
-    } catch (err) {
-      showToast('회원탈퇴에 실패했어요: ' + (err.message || '오류 발생'));
-    } finally {
-      setDeletingAccount(false);
     }
   };
 
@@ -1484,9 +1476,9 @@ export default function App() {
 
       if (error) throw error;
 
-      setMyDDay(data);
+      if (data) setMyDDay(data);
       setShowDDayModal(false);
-      showToast('디데이가 설정되었어요.');
+      showToast('디데이가 저장되었어요.');
     } catch (err) {
       showToast('디데이 저장에 실패했어요: ' + (err.message || '오류 발생'));
     } finally {
@@ -1495,48 +1487,158 @@ export default function App() {
   };
 
   const handleDeleteDDay = async () => {
-    if (!myDDay || !myUserId) return;
-    setSavingDDay(true);
-    try {
-      const { error } = await supabase
-        .from('d_days')
-        .delete()
-        .eq('user_id', myUserId);
+    if (!myUserId) return;
+    setMyDDay(null);
+    setShowDDayModal(false);
 
-      if (error) throw error;
+    const { error } = await supabase
+      .from('d_days')
+      .delete()
+      .eq('user_id', myUserId);
 
-      setMyDDay(null);
-      setShowDDayModal(false);
-      showToast('디데이가 삭제되었어요.');
-    } catch (err) {
-      showToast('디데이 삭제에 실패했어요.');
-    } finally {
-      setSavingDDay(false);
+    if (!error) showToast('디데이를 삭제했어요.');
+  };
+
+  // 친구 미완료 할 일에 '알림 보내기(찌르기)' 전송
+  const handleSendRemind = async (todo, receiver) => {
+    if (!myUserId) return;
+    setOpenTogetherMenuId(null);
+
+    const { error } = await supabase.from('todo_interactions').insert({
+      todo_id: todo.id,
+      sender_id: myUserId,
+      receiver_id: receiver.id,
+      todo_title: todo.title,
+      type: 'remind',
+      emoji: null,
+      is_read: false,
+    });
+
+    if (error) {
+      showToast('알림 전송에 실패했어요: ' + error.message);
+    } else {
+      showToast(`${receiver.name}님에게 알림을 보냈어요.`);
     }
   };
 
-  // 오늘의 한 곡 선택/저장
-  const handleSelectSong = async (track) => {
-    if (!myUserId) return;
-    setSavingSong(true);
+  // 친구 완료 할 일에 '반응(이모지) 보내기 / 수정'
+  const handleSendOrUpdateReaction = async (todo, receiver, emoji) => {
+    if (!myUserId || !emoji) return;
+    setOpenTogetherMenuId(null);
 
-    const payload = {
-      user_id: myUserId,
-      date: selectedDate,
-      track_id: String(track.trackId),
-      track_name: track.trackName,
-      artist_name: track.artistName,
-      artwork_url: (track.artworkUrl100 || track.artworkUrl60 || '').replace(
-        '100x100bb',
-        '200x200bb'
-      ),
-      preview_url: track.previewUrl || null,
-    };
+    const existing = sentReactions.find((r) => r.todo_id === todo.id);
+
+    if (existing) {
+      setSentReactions((prev) =>
+        prev.map((r) => (r.id === existing.id ? { ...r, emoji } : r))
+      );
+
+      const { error } = await supabase
+        .from('todo_interactions')
+        .update({
+          emoji,
+          todo_title: todo.title,
+          is_read: false,
+          created_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id);
+
+      if (error) {
+        showToast('반응 수정에 실패했어요.');
+        refreshInteractions(myUserId);
+      } else {
+        showToast(`${receiver.name}님에게 ${emoji} 반응을 보냈어요.`);
+      }
+    } else {
+      const tempId = `temp-${Date.now()}`;
+      setSentReactions((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          todo_id: todo.id,
+          sender_id: myUserId,
+          receiver_id: receiver.id,
+          todo_title: todo.title,
+          type: 'reaction',
+          emoji,
+        },
+      ]);
+
+      const { data, error } = await supabase
+        .from('todo_interactions')
+        .insert({
+          todo_id: todo.id,
+          sender_id: myUserId,
+          receiver_id: receiver.id,
+          todo_title: todo.title,
+          type: 'reaction',
+          emoji,
+          is_read: false,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        showToast('반응 전송에 실패했어요: ' + error.message);
+        refreshInteractions(myUserId);
+      } else if (data) {
+        setSentReactions((prev) =>
+          prev.map((r) => (r.id === tempId ? data : r))
+        );
+        showToast(`${receiver.name}님에게 ${emoji} 반응을 보냈어요.`);
+      }
+    }
+  };
+
+  // 보낸 이모지 반응 삭제
+  const handleDeleteReaction = async (reaction) => {
+    if (!reaction) return;
+    setOpenTogetherMenuId(null);
+
+    setSentReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+
+    const { error } = await supabase
+      .from('todo_interactions')
+      .delete()
+      .eq('id', reaction.id);
+
+    if (error) {
+      showToast('반응 삭제에 실패했어요.');
+      if (myUserId) refreshInteractions(myUserId);
+    } else {
+      showToast('반응을 삭제했어요.');
+    }
+  };
+
+  // 받은 할 일 반응/알림 1건 읽음(확인) 처리
+  const handleDismissInteraction = async (interactionId) => {
+    setReceivedInteractions((prev) =>
+      prev.filter((item) => item.id !== interactionId)
+    );
+
+    await supabase
+      .from('todo_interactions')
+      .update({ is_read: true })
+      .eq('id', interactionId);
+  };
+
+  // 오늘의 한 곡 저장 / 변경
+  const handleSelectSong = async (track) => {
+    if (!myUserId || savingSong) return;
+    setSavingSong(true);
 
     try {
       const { data, error } = await supabase
         .from('daily_songs')
-        .upsert(payload, { onConflict: 'user_id,date' })
+        .upsert(
+          {
+            user_id: myUserId,
+            date: selectedDate,
+            track_name: track.trackName,
+            artist_name: track.artistName,
+          },
+          { onConflict: 'user_id,date' }
+        )
         .select()
         .single();
 
@@ -1550,64 +1652,156 @@ export default function App() {
             : [...prev, data];
         });
       }
+
       setShowSongModal(false);
       setSongQuery('');
       setSongResults([]);
-      showToast(`'${track.trackName}' 곡이 등록되었어요.`);
+      showToast('오늘의 한 곡이 등록되었어요.');
     } catch (err) {
-      showToast('곡 저장에 실패했어요: ' + (err.message || 'DB 설정 확인'));
+      showToast('곡 저장에 실패했어요: ' + (err.message || '오류 발생'));
     } finally {
       setSavingSong(false);
     }
   };
 
   // 오늘의 한 곡 삭제
-  const handleDeleteSong = async () => {
-    if (!mySongForDate) return;
-    const targetId = mySongForDate.id;
+  const handleDeleteSong = async (songId) => {
+    setDailySongs((prev) => prev.filter((s) => s.id !== songId));
+    setShowSongModal(false);
 
-    setDailySongs((prev) => prev.filter((s) => s.id !== targetId));
     const { error } = await supabase
       .from('daily_songs')
       .delete()
-      .eq('id', targetId);
+      .eq('id', songId);
 
-    if (error) {
-      showToast('곡 삭제에 실패했어요.');
-    } else {
-      showToast('오늘의 한 곡이 삭제되었어요.');
-    }
+    if (!error) showToast('등록된 곡을 삭제했어요.');
   };
+
+  // 승인 완료('accepted')된 팔로잉 ID 목록 (차단 유저 제외)
+  const acceptedFollowingIds = useMemo(
+    () =>
+      outgoingFollows
+        .filter(
+          (f) =>
+            f.status === 'accepted' && !blockedUserIds.includes(f.following_id)
+        )
+        .map((f) => f.following_id),
+    [outgoingFollows, blockedUserIds]
+  );
+
+  // 승인 완료('accepted')된 팔로워 ID 목록 (차단 유저 제외)
+  const acceptedFollowerIds = useMemo(
+    () =>
+      incomingFollows
+        .filter(
+          (f) =>
+            f.status === 'accepted' && !blockedUserIds.includes(f.follower_id)
+        )
+        .map((f) => f.follower_id),
+    [incomingFollows, blockedUserIds]
+  );
+
+  // 나에게 들어온 대기 중('pending') 팔로우 신청 목록 (차단 유저 제외)
+  const pendingIncomingRequests = useMemo(
+    () =>
+      incomingFollows.filter(
+        (f) =>
+          f.status === 'pending' && !blockedUserIds.includes(f.follower_id)
+      ),
+    [incomingFollows, blockedUserIds]
+  );
+
+  // 설정 모달용 팔로워 / 팔로잉 유저 프로필 객체 목록
+  const followerProfiles = useMemo(
+    () => allProfiles.filter((p) => acceptedFollowerIds.includes(p.id)),
+    [allProfiles, acceptedFollowerIds]
+  );
+
+  const followingProfiles = useMemo(
+    () => allProfiles.filter((p) => acceptedFollowingIds.includes(p.id)),
+    [allProfiles, acceptedFollowingIds]
+  );
+
+  // 내가 보낸 요청 중 상대방이 '수락(accepted)'했지만 아직 내가 확인(is_read)하지 않은 알림 목록
+  const unreadAcceptedFollows = useMemo(
+    () =>
+      outgoingFollows.filter(
+        (f) =>
+          f.status === 'accepted' &&
+          f.is_read === false &&
+          !blockedUserIds.includes(f.following_id)
+      ),
+    [outgoingFollows, blockedUserIds]
+  );
+
+  // 전체 읽지 않은 알림 총 개수
+  const totalUnreadNotifications =
+    pendingIncomingRequests.length +
+    unreadAcceptedFollows.length +
+    receivedInteractions.filter((i) => !blockedUserIds.includes(i.sender_id))
+      .length;
+
+  // 월간 달성률 계산
+  const monthlyCompletion = useMemo(() => {
+    if (!myUserId) return null;
+
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const startDate = `${monthPrefix}-01`;
+    const lastDayNum = new Date(year, month + 1, 0).getDate();
+    const monthEndDate = `${monthPrefix}-${String(lastDayNum).padStart(2, '0')}`;
+
+    if (startDate > todayStr) return null;
+
+    const endDate = monthEndDate < todayStr ? monthEndDate : todayStr;
+
+    const targetTodos = todos.filter(
+      (t) =>
+        t.user_id === myUserId &&
+        t.date >= startDate &&
+        t.date <= endDate
+    );
+
+    if (targetTodos.length === 0) return null;
+
+    const doneCount = targetTodos.filter((t) => t.is_done).length;
+    const rate = Math.round((doneCount / targetTodos.length) * 100);
+
+    return {
+      rate,
+      doneCount,
+      totalCount: targetTodos.length,
+    };
+  }, [todos, myUserId, currentMonth, todayStr]);
 
   // 할 일 추가
   const handleAddTodo = async (e) => {
     e.preventDefault();
-    const trimmed = newTodoText.trim();
-    if (!trimmed || !myUserId) return;
-
+    if (!newTodoText.trim() || !session?.user) return;
+    const title = newTodoText.trim();
     setNewTodoText('');
 
     const maxPos =
       myTodosForDate.length > 0
-        ? Math.max(...myTodosForDate.map((t) => t.position ?? 0))
-        : -1;
-    const nextPosition = maxPos + 1;
+        ? Math.max(...myTodosForDate.map((t) => t.position ?? 0)) + 1
+        : 0;
 
     const { data, error } = await supabase
       .from('todos')
       .insert({
-        user_id: myUserId,
+        user_id: session.user.id,
         date: selectedDate,
-        title: trimmed,
+        title,
         is_done: false,
         is_private: false,
-        position: nextPosition,
+        position: maxPos,
       })
       .select()
       .single();
 
     if (error) {
-      showToast('할 일 추가 실패: ' + error.message);
+      showToast('저장에 실패했어요: ' + error.message);
       return;
     }
 
@@ -1618,12 +1812,98 @@ export default function App() {
     }
   };
 
-  // 할 일 완료 체크 토글
-  const handleToggleTodo = async (todo) => {
-    if (editingTodoId === todo.id) return;
+  // 나만 보기(비공개) 토글
+  const togglePrivate = async (todo) => {
+    const nextPrivate = !todo.is_private;
+    setOpenMenuId(null);
+
+    setTodos((prev) =>
+      prev.map((item) =>
+        item.id === todo.id ? { ...item, is_private: nextPrivate } : item
+      )
+    );
+
+    const { error } = await supabase
+      .from('todos')
+      .update({ is_private: nextPrivate })
+      .eq('id', todo.id);
+
+    if (error) {
+      setTodos((prev) =>
+        prev.map((item) =>
+          item.id === todo.id ? { ...item, is_private: todo.is_private } : item
+        )
+      );
+      showToast('설정 변경에 실패했어요: ' + error.message);
+    } else {
+      showToast(
+        nextPrivate
+          ? '나만 보기로 설정했어요. 함께 보기에 표시되지 않아요.'
+          : '나만 보기를 해제했어요.'
+      );
+    }
+  };
+
+  // 드래그 앤 드롭 순서 변경 처리
+  const handleDragStart = (e, todoId) => {
+    setDraggedTodoId(todoId);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e, targetTodoId) => {
+    e.preventDefault();
+    if (draggedTodoId && draggedTodoId !== targetTodoId) {
+      setDragOverTodoId(targetTodoId);
+    }
+  };
+
+  const handleDrop = async (e, targetTodoId) => {
+    e.preventDefault();
+    setDragOverTodoId(null);
+
+    if (!draggedTodoId || draggedTodoId === targetTodoId) {
+      setDraggedTodoId(null);
+      return;
+    }
+
+    const currentList = [...myTodosForDate];
+    const fromIndex = currentList.findIndex((t) => t.id === draggedTodoId);
+    const toIndex = currentList.findIndex((t) => t.id === targetTodoId);
+
+    if (fromIndex === -1 || toIndex === -1) {
+      setDraggedTodoId(null);
+      return;
+    }
+
+    const [movedItem] = currentList.splice(fromIndex, 1);
+    currentList.splice(toIndex, 0, movedItem);
+
+    const updatedItems = currentList.map((item, idx) => ({
+      ...item,
+      position: idx,
+    }));
+
+    setTodos((prev) => {
+      const updatedMap = new Map(updatedItems.map((item) => [item.id, item]));
+      return sortTodos(prev.map((t) => updatedMap.get(t.id) || t));
+    });
+    setDraggedTodoId(null);
+
+    await Promise.all(
+      updatedItems.map((item) =>
+        supabase
+          .from('todos')
+          .update({ position: item.position })
+          .eq('id', item.id)
+      )
+    );
+  };
+
+  // 완료 체크 토글
+  const toggleTodo = async (todo) => {
     const nextDone = !todo.is_done;
     setTodos((prev) =>
-      prev.map((t) => (t.id === todo.id ? { ...t, is_done: nextDone } : t))
+      prev.map((item) => (item.id === todo.id ? { ...item, is_done: nextDone } : item))
     );
 
     const { error } = await supabase
@@ -1632,641 +1912,414 @@ export default function App() {
       .eq('id', todo.id);
 
     if (error) {
-      showToast('상태 변경 실패');
+      showToast('상태 변경에 실패했어요.');
     }
   };
 
-  // 수정 시작 / 저장 / 취소
-  const startEditingTodo = (todo) => {
-    setOpenMenuId(null);
+  // 수정 시작
+  const startEditing = (todo) => {
     setEditingTodoId(todo.id);
     setEditingText(todo.title);
+    setOpenMenuId(null);
   };
 
-  const cancelEditingTodo = () => {
-    setEditingTodoId(null);
-    setEditingText('');
-  };
-
-  const handleSaveEditTodo = async (todo) => {
+  // 수정 저장
+  const saveEdit = async (id) => {
     const trimmed = editingText.trim();
     if (!trimmed) {
-      cancelEditingTodo();
-      return;
-    }
-    if (trimmed === todo.title) {
-      cancelEditingTodo();
+      setEditingTodoId(null);
       return;
     }
 
     setTodos((prev) =>
-      prev.map((t) => (t.id === todo.id ? { ...t, title: trimmed } : t))
+      prev.map((todo) => (todo.id === id ? { ...todo, title: trimmed } : todo))
     );
     setEditingTodoId(null);
-    setEditingText('');
 
     const { error } = await supabase
       .from('todos')
       .update({ title: trimmed })
-      .eq('id', todo.id);
+      .eq('id', id);
 
-    if (error) {
-      showToast('수정에 실패했어요.');
-    } else {
-      showToast('할 일이 수정되었어요.');
-    }
+    if (!error) showToast('할 일을 수정했어요.');
   };
 
-  // 드래그 앤 드롭 순서 변경 처리
-  const handleDragStart = (e, todoId) => {
-    if (editingTodoId) {
-      e.preventDefault();
-      return;
-    }
-    setDraggedTodoId(todoId);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', todoId);
+  const cancelEdit = () => {
+    setEditingTodoId(null);
+    setEditingText('');
   };
 
-  const handleDragOver = (e, targetTodoId) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (draggedTodoId && draggedTodoId !== targetTodoId) {
-      setDragOverTodoId(targetTodoId);
-    }
-  };
-
-  const handleDrop = async (e, targetTodoId) => {
-    e.preventDefault();
-    const sourceId = draggedTodoId || e.dataTransfer.getData('text/plain');
-    setDraggedTodoId(null);
-    setDragOverTodoId(null);
-
-    if (!sourceId || sourceId === targetTodoId) return;
-
-    const currentList = [...myTodosForDate];
-    const fromIndex = currentList.findIndex((t) => t.id === sourceId);
-    const toIndex = currentList.findIndex((t) => t.id === targetTodoId);
-    if (fromIndex === -1 || toIndex === -1) return;
-
-    const [movedItem] = currentList.splice(fromIndex, 1);
-    currentList.splice(toIndex, 0, movedItem);
-
-    const reorderedWithPos = currentList.map((item, idx) => ({
-      ...item,
-      position: idx,
-    }));
-
-    setTodos((prev) => {
-      const posMap = new Map(reorderedWithPos.map((t) => [t.id, t.position]));
-      return sortTodos(
-        prev.map((t) =>
-          posMap.has(t.id) ? { ...t, position: posMap.get(t.id) } : t
-        )
-      );
-    });
-
-    try {
-      await Promise.all(
-        reorderedWithPos.map((item) =>
-          supabase
-            .from('todos')
-            .update({ position: item.position })
-            .eq('id', item.id)
-        )
-      );
-    } catch {
-      showToast('순서 저장 중 오류가 발생했어요.');
-    }
-  };
-
-  const handleDragEnd = () => {
-    setDraggedTodoId(null);
-    setDragOverTodoId(null);
-  };
-
-  // 나만 보기(비공개) 토글
-  const handleTogglePrivacy = async (todo) => {
+  // 삭제
+  const deleteTodo = async (id) => {
+    setTodos((prev) => prev.filter((t) => t.id !== id));
     setOpenMenuId(null);
-    const nextPrivate = !todo.is_private;
+
+    const { error } = await supabase.from('todos').delete().eq('id', id);
+    if (!error) showToast('할 일을 삭제했어요.');
+  };
+
+  // 1. 내일 또 하기 (복제)
+  const repeatTomorrow = async (todo) => {
+    const nextDay = addDays(todo.date, 1);
+    setOpenMenuId(null);
+
+    const { data, error } = await supabase
+      .from('todos')
+      .insert({
+        user_id: session.user.id,
+        date: nextDay,
+        title: todo.title,
+        is_done: false,
+        is_private: Boolean(todo.is_private),
+        position: 999,
+      })
+      .select()
+      .single();
+
+    if (!error && data) {
+      setTodos((prev) =>
+        prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
+      showToast(`${formatKoreanDate(nextDay)}에 할 일을 복제했어요.`);
+    }
+  };
+
+  // 2. 다른 날 또 하기
+  const openCopyToOtherDay = (todo) => {
+    setCopyModalTodo(todo);
+    setCustomTargetDate(addDays(todo.date, 1));
+    setOpenMenuId(null);
+  };
+
+  const confirmCopyToOtherDay = async () => {
+    if (!copyModalTodo || !customTargetDate) return;
+    const targetDate = customTargetDate;
+    const title = copyModalTodo.title;
+    const isPrivate = Boolean(copyModalTodo.is_private);
+    setCopyModalTodo(null);
+
+    const { data, error } = await supabase
+      .from('todos')
+      .insert({
+        user_id: session.user.id,
+        date: targetDate,
+        title,
+        is_done: false,
+        is_private: isPrivate,
+        position: 999,
+      })
+      .select()
+      .single();
+
+    if (!error && data) {
+      setTodos((prev) =>
+        prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
+      );
+      showToast(`${formatKoreanDate(targetDate)}에 할 일을 추가했어요.`);
+    }
+  };
+
+  // 3. 내일로 미루기 (이동)
+  const postponeToTomorrow = async (todo) => {
+    const nextDay = addDays(todo.date, 1);
+    setOpenMenuId(null);
+
     setTodos((prev) =>
-      prev.map((t) => (t.id === todo.id ? { ...t, is_private: nextPrivate } : t))
+      prev.map((item) =>
+        item.id === todo.id ? { ...item, date: nextDay, is_done: false } : item
+      )
     );
 
     const { error } = await supabase
       .from('todos')
-      .update({ is_private: nextPrivate })
+      .update({ date: nextDay, is_done: false })
       .eq('id', todo.id);
 
-    if (!error) {
-      showToast(nextPrivate ? '나만 보기로 전환했어요.' : '친구에게 공개했어요.');
+    if (!error) showToast(`${formatKoreanDate(nextDay)}로 미뤘어요.`);
+  };
+
+  // 친구 팔로우 요청 / 요청 취소 / 언팔로우 토글
+  const handleFollowAction = async (targetUserId) => {
+    if (blockedUserIds.includes(targetUserId)) {
+      showToast('차단된 사용자에게는 요청할 수 없어요.');
+      return;
     }
-  };
 
-  // 할 일 삭제
-  const handleDeleteTodo = async (id) => {
-    setOpenMenuId(null);
-    setTodos((prev) => prev.filter((t) => t.id !== id));
-    await supabase.from('todos').delete().eq('id', id);
-    showToast('할 일이 삭제되었어요.');
-  };
+    const myId = session.user.id;
+    const existing = outgoingFollows.find((f) => f.following_id === targetUserId);
 
-  // 할 일 다른 날짜로 복사 / 이동
-  const handleCopyTodoToDate = async (todo, targetDate, isMove = false) => {
-    if (!myUserId) return;
-
-    const targetTodos = todos.filter(
-      (t) => t.user_id === myUserId && t.date === targetDate
-    );
-    const nextPosition =
-      targetTodos.length > 0
-        ? Math.max(...targetTodos.map((t) => t.position ?? 0)) + 1
-        : 0;
-
-    if (isMove) {
-      setTodos((prev) =>
-        sortTodos(
-          prev.map((t) =>
-            t.id === todo.id
-              ? { ...t, date: targetDate, position: nextPosition }
-              : t
-          )
-        )
+    if (existing) {
+      setOutgoingFollows((prev) =>
+        prev.filter((f) => f.following_id !== targetUserId)
       );
       await supabase
-        .from('todos')
-        .update({ date: targetDate, position: nextPosition })
-        .eq('id', todo.id);
-      showToast(`${formatKoreanDate(targetDate)}로 이동했어요.`);
+        .from('follows')
+        .delete()
+        .eq('follower_id', myId)
+        .eq('following_id', targetUserId);
+      showToast(
+        existing.status === 'pending'
+          ? '팔로우 요청을 취소했어요.'
+          : '팔로우를 취소했어요.'
+      );
     } else {
-      const { data } = await supabase
-        .from('todos')
-        .insert({
-          user_id: myUserId,
-          date: targetDate,
-          title: todo.title,
-          is_done: false,
-          is_private: todo.is_private,
-          position: nextPosition,
-        })
-        .select()
-        .single();
-
-      if (data) {
-        setTodos((prev) =>
-          prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
-        );
-      }
-      showToast(`${formatKoreanDate(targetDate)}에 복사했어요.`);
-    }
-    setOpenMenuId(null);
-    setCopyModalTodo(null);
-  };
-
-  // 친구 할 일 내 투두로 복사하기 (함께 모드)
-  const handleCopyFriendTodoToMine = async (friendTodo, friendProfile) => {
-    if (!myUserId) return;
-    setOpenTogetherMenuId(null);
-
-    const maxPos =
-      myTodosForDate.length > 0
-        ? Math.max(...myTodosForDate.map((t) => t.position ?? 0))
-        : -1;
-    const nextPosition = maxPos + 1;
-
-    try {
-      const { data, error } = await supabase
-        .from('todos')
-        .insert({
-          user_id: myUserId,
-          date: selectedDate,
-          title: friendTodo.title,
-          is_done: false,
-          is_private: false,
-          position: nextPosition,
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      if (data) {
-        setTodos((prev) =>
-          prev.some((t) => t.id === data.id) ? prev : sortTodos([...prev, data])
-        );
-      }
-
-      if (friendProfile && friendProfile.id !== myUserId) {
-        await supabase.from('todo_interactions').insert({
-          sender_id: myUserId,
-          receiver_id: friendProfile.id,
-          todo_id: friendTodo.id,
-          todo_title_snapshot: friendTodo.title,
-          type: 'copy',
-          emoji: null,
-          is_read: false,
-        });
-      }
-
-      showToast(`${formatKoreanDate(selectedDate)} 내 할 일에 복사했어요.`);
-    } catch (err) {
-      showToast('할 일 복사에 실패했어요: ' + (err.message || '오류 발생'));
-    }
-  };
-
-  // 친구 할 일에 이모티콘 반응 보내기 / 변경 / 취소 (함께 모드)
-  const handleReactToFriendTodo = async (friendTodo, friendProfile, emoji) => {
-    if (!myUserId || !friendProfile) return;
-    setOpenTogetherMenuId(null);
-
-    const existing = sentReactions.find((r) => r.todo_id === friendTodo.id);
-
-    try {
-      if (existing && existing.emoji === emoji) {
-        setSentReactions((prev) => prev.filter((r) => r.id !== existing.id));
-        const { error } = await supabase
-          .from('todo_interactions')
-          .delete()
-          .eq('id', existing.id);
-        if (error) throw error;
-        showToast('반응을 취소했어요.');
-      } else if (existing) {
-        setSentReactions((prev) =>
-          prev.map((r) =>
-            r.id === existing.id ? { ...r, emoji, is_read: false } : r
-          )
-        );
-        const { error } = await supabase
-          .from('todo_interactions')
-          .update({
-            emoji,
-            is_read: false,
-            todo_title_snapshot: friendTodo.title,
-            created_at: new Date().toISOString(),
-          })
-          .eq('id', existing.id);
-        if (error) throw error;
-        showToast(`${emoji} 반응을 남겼어요.`);
+      setOutgoingFollows((prev) => [
+        ...prev,
+        { following_id: targetUserId, status: 'pending', is_read: false },
+      ]);
+      const { error } = await supabase.from('follows').insert({
+        follower_id: myId,
+        following_id: targetUserId,
+        status: 'pending',
+        is_read: false,
+      });
+      if (error) {
+        showToast('요청을 보낼 수 없는 사용자예요.');
+        refreshFollows(myId);
       } else {
-        const tempId = `temp-${Date.now()}`;
-        const optimistic = {
-          id: tempId,
-          sender_id: myUserId,
-          receiver_id: friendProfile.id,
-          todo_id: friendTodo.id,
-          todo_title_snapshot: friendTodo.title,
-          type: 'reaction',
-          emoji,
-          is_read: false,
-        };
-        setSentReactions((prev) => [...prev, optimistic]);
-
-        const { data, error } = await supabase
-          .from('todo_interactions')
-          .insert({
-            sender_id: myUserId,
-            receiver_id: friendProfile.id,
-            todo_id: friendTodo.id,
-            todo_title_snapshot: friendTodo.title,
-            type: 'reaction',
-            emoji,
-            is_read: false,
-          })
-          .select()
-          .single();
-
-        if (error) throw error;
-        if (data) {
-          setSentReactions((prev) =>
-            prev.map((r) => (r.id === tempId ? data : r))
-          );
-        }
-        showToast(`${emoji} 반응을 남겼어요.`);
+        showToast('팔로우 요청을 보냈어요. 상대방이 수락하면 볼 수 있어요.');
       }
-    } catch (err) {
-      showToast('반응 전송에 실패했어요: ' + (err.message || '오류 발생'));
-      refreshInteractions(myUserId);
     }
   };
 
-  // 팔로우 신청 보내기
-  const handleSendFollowRequest = async (targetUser) => {
-    if (!myUserId) return;
-    if (blockedUserIds.includes(targetUser.id)) {
-      showToast('차단된 사용자에게는 팔로우 신청을 보낼 수 없어요.');
-      return;
+  // 나에게 온 팔로우 요청 수락 / 거절 처리
+  const handleRespondFollowRequest = async (followerId, accept) => {
+    const myId = session.user.id;
+
+    if (accept) {
+      setIncomingFollows((prev) =>
+        prev.map((r) =>
+          r.follower_id === followerId ? { ...r, status: 'accepted' } : r
+        )
+      );
+      const { error } = await supabase
+        .from('follows')
+        .update({ status: 'accepted', is_read: false })
+        .eq('follower_id', followerId)
+        .eq('following_id', myId);
+
+      if (error) {
+        showToast('수락 처리에 실패했어요: ' + error.message);
+        refreshFollows(myId);
+      } else {
+        showToast('팔로우 요청을 수락했어요!');
+      }
+    } else {
+      setIncomingFollows((prev) =>
+        prev.filter((r) => r.follower_id !== followerId)
+      );
+      const { error } = await supabase
+        .from('follows')
+        .delete()
+        .eq('follower_id', followerId)
+        .eq('following_id', myId);
+
+      if (error) {
+        showToast('거절 처리에 실패했어요.');
+        refreshFollows(myId);
+      } else {
+        showToast('팔로우 요청을 거절했어요.');
+      }
     }
-
-    const { error } = await supabase.from('follows').insert({
-      follower_id: myUserId,
-      following_id: targetUser.id,
-      status: 'pending',
-      is_read: false,
-    });
-
-    if (error) {
-      showToast('이미 요청했거나 오류가 발생했습니다.');
-      return;
-    }
-
-    await refreshFollows(myUserId);
-    showToast(`${targetUser.name}님에게 팔로우 신청을 보냈어요.`);
   };
 
-  // 팔로우 신청 수락
-  const handleAcceptFollow = async (followerId) => {
-    if (!myUserId) return;
-
-    const { error } = await supabase
-      .from('follows')
-      .update({ status: 'accepted', is_read: false })
-      .eq('follower_id', followerId)
-      .eq('following_id', myUserId);
-
-    if (error) {
-      showToast('수락 처리 중 오류가 발생했습니다.');
-      return;
-    }
-
-    await Promise.all([
-      refreshFollows(myUserId),
-      refreshProfiles(myUserId),
-      refreshTodosAndSongs(),
-    ]);
-    showToast('팔로우 신청을 수락했어요!');
-  };
-
-  // 팔로우 신청 거절
-  const handleRejectFollow = async (followerId) => {
-    if (!myUserId) return;
-
-    await supabase
-      .from('follows')
-      .delete()
-      .eq('follower_id', followerId)
-      .eq('following_id', myUserId);
-
-    await refreshFollows(myUserId);
-    showToast('팔로우 신청을 거절했어요.');
-  };
-
-  // 수락 알림 확인 (읽음 처리)
-  const handleDismissAcceptedAlert = async (followingId) => {
-    if (!myUserId) return;
-
-    await supabase
-      .from('follows')
-      .update({ is_read: true })
-      .eq('follower_id', myUserId)
-      .eq('following_id', followingId);
-
+  // '수락됨' 알림 1건 읽음(확인) 처리
+  const handleDismissAcceptedNotification = async (followingId) => {
+    const myId = session.user.id;
     setOutgoingFollows((prev) =>
       prev.map((f) =>
         f.following_id === followingId ? { ...f, is_read: true } : f
       )
     );
-  };
-
-  // 친구 할 일 반응/복사 알림 읽음 처리
-  const handleDismissInteractionAlert = async (interactionId) => {
-    if (!myUserId) return;
-
-    setReceivedInteractions((prev) =>
-      prev.filter((item) => item.id !== interactionId)
-    );
 
     await supabase
-      .from('todo_interactions')
+      .from('follows')
       .update({ is_read: true })
-      .eq('id', interactionId);
+      .eq('follower_id', myId)
+      .eq('following_id', followingId);
   };
 
-  // 차단 목록 제외 후 계산
-  const visibleProfiles = useMemo(
-    () => allProfiles.filter((p) => !blockedUserIds.includes(p.id)),
-    [allProfiles, blockedUserIds]
-  );
+  // 읽지 않은 알림 전체 읽음 처리
+  const handleDismissAllNotifications = async () => {
+    const myId = session.user.id;
 
-  // 알림 목록 계산
-  const pendingRequests = useMemo(
-    () =>
-      incomingFollows
-        .filter(
-          (f) => f.status === 'pending' && !blockedUserIds.includes(f.follower_id)
-        )
-        .map((f) => ({
-          ...f,
-          user: visibleProfiles.find((p) => p.id === f.follower_id),
-        }))
-        .filter((item) => item.user),
-    [incomingFollows, visibleProfiles, blockedUserIds]
-  );
-
-  const unreadAcceptedAlerts = useMemo(
-    () =>
-      outgoingFollows
-        .filter(
-          (f) =>
-            f.status === 'accepted' &&
-            !f.is_read &&
-            !blockedUserIds.includes(f.following_id)
-        )
-        .map((f) => ({
-          ...f,
-          user: visibleProfiles.find((p) => p.id === f.following_id),
-        }))
-        .filter((item) => item.user),
-    [outgoingFollows, visibleProfiles, blockedUserIds]
-  );
-
-  const unreadTodoInteractionAlerts = useMemo(
-    () =>
-      receivedInteractions
-        .filter((item) => !blockedUserIds.includes(item.sender_id))
-        .map((item) => ({
-          ...item,
-          sender: visibleProfiles.find((p) => p.id === item.sender_id),
-        }))
-        .filter((item) => item.sender),
-    [receivedInteractions, visibleProfiles, blockedUserIds]
-  );
-
-  const totalNotificationCount =
-    pendingRequests.length +
-    unreadAcceptedAlerts.length +
-    unreadTodoInteractionAlerts.length;
-
-  // 나를 팔로우하는 사람 목록 (팔로워)
-  const followerUsers = useMemo(() => {
-    const followerIds = incomingFollows
-      .filter(
-        (f) =>
-          f.status === 'accepted' && !blockedUserIds.includes(f.follower_id)
-      )
-      .map((f) => f.follower_id);
-    return visibleProfiles.filter((p) => followerIds.includes(p.id));
-  }, [incomingFollows, visibleProfiles, blockedUserIds]);
-
-  // 내가 팔로우하는 사람 목록 (팔로잉)
-  const followingUsers = useMemo(() => {
-    const acceptedIds = outgoingFollows
-      .filter(
-        (f) =>
-          f.status === 'accepted' && !blockedUserIds.includes(f.following_id)
-      )
-      .map((f) => f.following_id);
-    return visibleProfiles.filter((p) => acceptedIds.includes(p.id));
-  }, [outgoingFollows, visibleProfiles, blockedUserIds]);
-
-  // 선택한 상대방의 현재 팔로우 관계 상태 계산
-  const selectedUserRelationship = useMemo(() => {
-    if (!selectedUserProfile) {
-      return { isFollowing: false, isPending: false, isFollower: false };
-    }
-    const targetId = selectedUserProfile.id;
-    const outRel = outgoingFollows.find((f) => f.following_id === targetId);
-    const inRel = incomingFollows.find(
-      (f) => f.follower_id === targetId && f.status === 'accepted'
+    setOutgoingFollows((prev) =>
+      prev.map((f) => (f.status === 'accepted' ? { ...f, is_read: true } : f))
     );
-    return {
-      isFollowing: outRel?.status === 'accepted',
-      isPending: outRel?.status === 'pending',
-      isFollower: Boolean(inRel),
-    };
-  }, [selectedUserProfile, outgoingFollows, incomingFollows]);
+    setReceivedInteractions([]);
 
-  // 친구 검색 모달 리스트 (차단한 사용자 제외)
-  const discoverableUsers = useMemo(() => {
-    const query = friendSearchQuery.trim().toLowerCase();
-    return visibleProfiles
-      .filter((p) => p.id !== myUserId)
-      .filter(
-        (p) =>
-          !query ||
-          p.name?.toLowerCase().includes(query) ||
-          p.handle?.toLowerCase().includes(query)
-      );
-  }, [visibleProfiles, myUserId, friendSearchQuery]);
+    await Promise.all([
+      supabase
+        .from('follows')
+        .update({ is_read: true })
+        .eq('follower_id', myId)
+        .eq('status', 'accepted')
+        .eq('is_read', false),
+      supabase
+        .from('todo_interactions')
+        .update({ is_read: true })
+        .eq('receiver_id', myId)
+        .eq('is_read', false),
+    ]);
+  };
 
-  // 월간 캘린더 날짜 배열 생성
+  // 캘린더 날짜 계산
   const calendarDays = useMemo(() => {
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
     const firstDayOfWeek = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-    const cells = [];
-    for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
-    for (let day = 1; day <= daysInMonth; day++) {
-      cells.push(formatDateKey(new Date(year, month, day)));
+    const days = [];
+    for (let i = 0; i < firstDayOfWeek; i++) {
+      days.push(null);
     }
-    return cells;
+    for (let d = 1; d <= daysInMonth; d++) {
+      days.push(formatDateKey(new Date(year, month, d)));
+    }
+    return days;
   }, [currentMonth]);
 
-  const completedCount = myTodosForDate.filter((t) => t.is_done).length;
-  const totalCount = myTodosForDate.length;
-
-  // 초대 링크 배너 컴포넌트
-  const renderInviteBanner = (isAuthScreen = false) => {
-    if (!pendingInviteCode) return null;
-
-    if (isAuthScreen) {
-      return (
-        <div className="mb-5 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center shrink-0">
-              <Link2 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[12px] font-semibold text-zinc-900 truncate">
-                @{pendingInviteCode}님의 초대 링크로 접속했어요
-              </p>
-              <p className="text-[11px] text-zinc-500">
-                로그인 또는 회원가입 후 친구 신청을 보낼 수 있어요
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={clearPendingInvite}
-            className="p-1 text-zinc-400 hover:text-zinc-700 shrink-0"
-            title="초대 닫기"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      );
-    }
-
-    if (inviterProfile && inviterProfile.id === myUserId) {
-      return null;
-    }
-
-    const existingOut = inviterProfile
-      ? outgoingFollows.find((f) => f.following_id === inviterProfile.id)
-      : null;
-
-    return (
-      <div className="mb-5 p-3.5 rounded-2xl bg-zinc-900 text-white flex items-center justify-between gap-3 shadow-sm">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 text-white flex items-center justify-center text-xs font-bold shrink-0">
-            {inviterProfile ? (
-              inviterProfile.name?.[0] || '@'
-            ) : (
-              <Link2 className="w-3.5 h-3.5" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold truncate">
-              {inviterProfile
-                ? `${inviterProfile.name} (${inviterProfile.handle})님의 초대`
-                : `@${pendingInviteCode}님의 초대 링크`}
-            </p>
-            <p className="text-[11px] text-zinc-400 truncate">
-              {inviterProfile
-                ? existingOut?.status === 'accepted'
-                  ? '이미 서로 팔로우 중입니다'
-                  : existingOut?.status === 'pending'
-                  ? '팔로우 수락을 기다리고 있어요'
-                  : '수락하면 팔로우 신청을 바로 보냅니다'
-                : '초대한 사용자를 찾을 수 없습니다'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {inviterProfile && !existingOut && (
-            <button
-              type="button"
-              onClick={handleAcceptInvite}
-              disabled={acceptingInvite}
-              className="px-3 py-1.5 rounded-lg bg-white text-zinc-900 text-[11px] font-semibold hover:bg-zinc-100 transition-colors flex items-center gap-1 disabled:opacity-50"
-            >
-              {acceptingInvite ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <UserPlus className="w-3 h-3" />
-              )}
-              팔로우 신청
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={clearPendingInvite}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-            title="닫기"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+  // 함께 보기 피드 데이터 (차단 사용자 제외)
+  const togetherFeed = useMemo(() => {
+    if (!myProfile) return [];
+    const followedFriends = allProfiles.filter(
+      (p) =>
+        acceptedFollowingIds.includes(p.id) && !blockedUserIds.includes(p.id)
     );
-  };
 
-  // 초기 세션 로딩 화면
+    const activeFriends = followedFriends.filter((friend) => {
+      const hasPublicTodos = todos.some(
+        (t) => t.user_id === friend.id && t.date === selectedDate && !t.is_private
+      );
+      const hasSong = dailySongs.some(
+        (s) => s.user_id === friend.id && s.date === selectedDate
+      );
+      return hasPublicTodos || hasSong;
+    });
+
+    const activeUsers = [myProfile, ...activeFriends];
+
+    return activeUsers.map((user) => ({
+      user,
+      song:
+        dailySongs.find(
+          (s) => s.user_id === user.id && s.date === selectedDate
+        ) || null,
+      items: sortTodos(
+        todos.filter(
+          (t) =>
+            t.user_id === user.id &&
+            t.date === selectedDate &&
+            !t.is_private
+        )
+      ),
+    }));
+  }, [
+    myProfile,
+    allProfiles,
+    acceptedFollowingIds,
+    blockedUserIds,
+    dailySongs,
+    todos,
+    selectedDate,
+  ]);
+
+  // '@'만 입력했는지 여부 체크용 정제 키워드
+  const cleanedSearchKeyword = useMemo(
+    () => friendSearchQuery.trim().replace(/^@+/, '').toLowerCase(),
+    [friendSearchQuery]
+  );
+
+  // 친구 검색 필터링 (차단된 사용자 제외)
+  const searchableUsers = useMemo(() => {
+    if (!cleanedSearchKeyword) return [];
+    const isHandleOnlySearch = friendSearchQuery.trim().startsWith('@');
+
+    return allProfiles
+      .filter((p) => p.id !== myUserId && !blockedUserIds.includes(p.id))
+      .filter((p) => {
+        const cleanHandle = (p.handle || '').replace(/^@+/, '').toLowerCase();
+        const cleanName = (p.name || '').toLowerCase();
+
+        if (isHandleOnlySearch) {
+          return cleanHandle.startsWith(cleanedSearchKeyword);
+        }
+        return (
+          cleanName.startsWith(cleanedSearchKeyword) ||
+          cleanHandle.startsWith(cleanedSearchKeyword)
+        );
+      });
+  }, [
+    allProfiles,
+    myUserId,
+    blockedUserIds,
+    friendSearchQuery,
+    cleanedSearchKeyword,
+  ]);
+
+  // 나에게 요청 보낸 사람들의 프로필 매칭
+  const incomingRequestProfiles = useMemo(() => {
+    return pendingIncomingRequests
+      .map((req) => {
+        const profile = allProfiles.find((p) => p.id === req.follower_id);
+        if (!profile) return null;
+        return {
+          ...req,
+          profile,
+        };
+      })
+      .filter(Boolean);
+  }, [pendingIncomingRequests, allProfiles]);
+
+  // 내 요청을 수락한 사람들의 프로필 매칭
+  const acceptedNotificationProfiles = useMemo(() => {
+    return unreadAcceptedFollows
+      .map((item) => {
+        const profile = allProfiles.find((p) => p.id === item.following_id);
+        if (!profile) return null;
+        return {
+          ...item,
+          profile,
+        };
+      })
+      .filter(Boolean);
+  }, [unreadAcceptedFollows, allProfiles]);
+
+  // 나에게 온 할 일 알림/반응의 보낸 사람 프로필 매칭
+  const receivedInteractionProfiles = useMemo(() => {
+    return receivedInteractions
+      .filter((item) => !blockedUserIds.includes(item.sender_id))
+      .map((item) => {
+        const profile = allProfiles.find((p) => p.id === item.sender_id);
+        if (!profile) return null;
+        return {
+          ...item,
+          senderProfile: profile,
+        };
+      })
+      .filter(Boolean);
+  }, [receivedInteractions, blockedUserIds, allProfiles]);
+
+  // 선택된 상대방과 나의 현재 팔로우 상태 계산
+  const isFollowingSelectedUser = useMemo(() => {
+    if (!selectedUserProfile) return false;
+    return outgoingFollows.some(
+      (f) => f.following_id === selectedUserProfile.id && f.status === 'accepted'
+    );
+  }, [selectedUserProfile, outgoingFollows]);
+
+  const isSelectedUserFollowingMe = useMemo(() => {
+    if (!selectedUserProfile) return false;
+    return incomingFollows.some(
+      (f) => f.follower_id === selectedUserProfile.id && f.status === 'accepted'
+    );
+  }, [selectedUserProfile, incomingFollows]);
+
+  // 로딩 중 화면
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center">
+      <div className="min-h-screen bg-stone-100 flex items-center justify-center">
         <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     );
@@ -2275,30 +2328,37 @@ export default function App() {
   // 비로그인 시 로그인 / 회원가입 화면
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center px-4">
-        <div className="w-full max-w-[380px] bg-white rounded-3xl border border-zinc-200/80 p-7 shadow-sm">
-          {renderInviteBanner(true)}
-
-          <div className="flex items-center gap-2 mb-6">
-            <span className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-            <span className="text-base font-bold tracking-tight text-zinc-900">
-              mntd
-            </span>
+      <div className="min-h-screen bg-stone-100 text-zinc-900 flex items-center justify-center p-4 font-sans">
+        <div className="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-stone-200/80 p-7 space-y-6">
+          <div className="space-y-1.5 text-center">
+            <div className="inline-flex items-center gap-2 justify-center">
+              <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
+              <h1 className="text-xl font-bold tracking-tight whitespace-nowrap">
+                mono todo
+              </h1>
+            </div>
+            <p className="text-xs text-zinc-400">
+              친구와 함께하는 가장 심플한 투두리스트
+            </p>
           </div>
 
-          <h1 className="text-xl font-bold text-zinc-900 mb-1">
-            {isSignUp ? '계정 만들기' : '다시 오신 걸 환영해요'}
-          </h1>
-          <p className="text-xs text-zinc-400 mb-6">
-            {isSignUp
-              ? '이메일로 가입하고 친구들과 하루를 공유하세요.'
-              : '로그인하고 오늘의 할 일을 기록하세요.'}
-          </p>
+          {pendingInviteCode && (
+            <div className="p-3 rounded-2xl bg-stone-100 border border-stone-200/70 text-center space-y-0.5">
+              <p className="text-xs font-bold text-zinc-900">
+                친구 초대 링크로 접속했어요
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                {isSignUp
+                  ? '회원가입을 완료하면 초대 수락 화면으로 돌아갑니다.'
+                  : '로그인하면 초대 수락 화면으로 돌아갑니다.'}
+              </p>
+            </div>
+          )}
 
           <form onSubmit={handleAuth} className="space-y-3">
             {isSignUp && (
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <label className="block text-xs font-medium text-zinc-600 mb-1">
                   닉네임
                 </label>
                 <input
@@ -2306,14 +2366,14 @@ export default function App() {
                   required
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder="예: 민수"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+                  placeholder="표시될 이름 (예: 유빈)"
+                  className="w-full text-sm bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3.5 py-2.5 outline-none transition"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+              <label className="block text-xs font-medium text-zinc-600 mb-1">
                 이메일
               </label>
               <input
@@ -2321,14 +2381,14 @@ export default function App() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+                placeholder="example@email.com"
+                className="w-full text-sm bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3.5 py-2.5 outline-none transition"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                비밀번호 (6자 이상)
+              <label className="block text-xs font-medium text-zinc-600 mb-1">
+                비밀번호
               </label>
               <input
                 type="password"
@@ -2336,32 +2396,30 @@ export default function App() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+                placeholder="6자 이상 입력"
+                className="w-full text-sm bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3.5 py-2.5 outline-none transition"
               />
             </div>
 
             <button
               type="submit"
               disabled={authSubmitting}
-              className="w-full py-2.5 mt-2 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition-colors disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
             >
-              {authSubmitting
-                ? '처리 중...'
-                : isSignUp
-                ? '회원가입'
-                : '로그인'}
+              {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isSignUp ? '계정 만들기' : '로그인'}
             </button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-zinc-100 text-center">
+          <div className="text-center pt-1">
             <button
+              type="button"
               onClick={() => setIsSignUp(!isSignUp)}
-              className="text-xs text-zinc-500 hover:text-zinc-900 transition-colors"
+              className="text-xs text-zinc-500 hover:text-zinc-900 font-medium transition"
             >
               {isSignUp
-                ? '이미 계정이 있으신가요? 로그인'
-                : '처음이신가요? 이메일로 회원가입'}
+                ? '이미 계정이 있나요? 로그인하기'
+                : '처음이신가요? 10초 만에 회원가입하기'}
             </button>
           </div>
         </div>
@@ -2369,94 +2427,251 @@ export default function App() {
     );
   }
 
+  // 로그인 상태에서 초대 링크(?invite=...)가 남아있을 때 보여줄 초대 수락 전용 화면
+  if (pendingInviteCode) {
+    const existingFollow = inviterProfile
+      ? outgoingFollows.find((f) => f.following_id === inviterProfile.id)
+      : null;
+    const isSelfInvite = inviterProfile && inviterProfile.id === myUserId;
+
+    return (
+      <div className="min-h-screen bg-stone-100 text-zinc-900 flex items-center justify-center p-4 font-sans">
+        <div className="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-stone-200/80 p-7 space-y-6 text-center">
+          <div className="inline-flex items-center gap-2 justify-center">
+            <div className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
+            <span className="text-base font-bold tracking-tight">mono todo</span>
+          </div>
+
+          {dataLoading ? (
+            <div className="py-12 flex justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
+            </div>
+          ) : !inviterProfile ? (
+            <div className="space-y-4 py-4">
+              <p className="text-sm font-bold text-zinc-900">
+                유효하지 않은 초대 링크예요
+              </p>
+              <p className="text-xs text-zinc-400">
+                초대 링크가 만료되었거나 접근할 수 없는 사용자입니다.
+              </p>
+              <button
+                type="button"
+                onClick={clearPendingInvite}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+              >
+                내 투두로 이동하기
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3 pt-2">
+                <div className="w-16 h-16 rounded-full bg-zinc-900 text-white text-2xl font-bold flex items-center justify-center mx-auto shadow-xs">
+                  {inviterProfile.name?.[0] || 'U'}
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-lg font-bold text-zinc-900">
+                    {inviterProfile.name}님이 친구로 초대했어요
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    {inviterProfile.handle} · 함께 할 일을 공유하고 응원해 보세요
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2">
+                {isSelfInvite ? (
+                  <button
+                    type="button"
+                    onClick={clearPendingInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+                  >
+                    본인의 초대 링크예요 · 홈으로 이동
+                  </button>
+                ) : existingFollow ? (
+                  <button
+                    type="button"
+                    onClick={clearPendingInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition"
+                  >
+                    {existingFollow.status === 'accepted'
+                      ? '이미 친구로 연결되어 있어요 · 홈으로 이동'
+                      : '이미 팔로우 신청을 보냈어요 · 홈으로 이동'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={acceptingInvite}
+                    onClick={handleAcceptInvite}
+                    className="w-full py-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    {acceptingInvite && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    초대 수락하고 팔로우 신청하기
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={clearPendingInvite}
+                  className="w-full py-2 text-xs text-zinc-400 hover:text-zinc-700 font-medium transition"
+                >
+                  다음에 하기
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 로그인 후 메인 투두 앱 화면
   return (
     <div
-      className="min-h-screen bg-[#F5F5F7] text-zinc-900 flex justify-center py-4 px-3 sm:py-8"
+      className="min-h-screen bg-stone-100 text-zinc-900 flex justify-center py-0 sm:py-6 px-0 sm:px-4 font-sans"
       onClick={() => {
         setOpenMenuId(null);
         setOpenTogetherMenuId(null);
       }}
     >
-      {/* 모바일 앱 컨테이너 */}
-      <div className="w-full max-w-[440px] bg-white rounded-3xl shadow-sm border border-zinc-200/80 flex flex-col overflow-hidden relative">
-        {/* 상단 헤더 */}
-        <header className="px-6 pt-6 pb-4 border-b border-zinc-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-zinc-900" />
-            <span className="text-base font-bold tracking-tight">mntd</span>
-            {myProfile && (
-              <span className="text-xs text-zinc-400 font-normal ml-1">
-                {myProfile.name}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* 내 할 일 / 함께 보기 탭 전환 */}
-            <div className="bg-zinc-100 p-1 rounded-xl flex items-center text-xs font-medium">
-              <button
-                onClick={() => setViewMode('mine')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  viewMode === 'mine'
-                    ? 'bg-white text-zinc-900 shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800'
-                }`}
-              >
-                내 할 일
-              </button>
-              <button
-                onClick={() => setViewMode('together')}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 ${
-                  viewMode === 'together'
-                    ? 'bg-white text-zinc-900 shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                함께
-              </button>
-            </div>
-
-            {/* 알림 버튼 */}
-            <button
-              onClick={() => setShowNotificationModal(true)}
-              className="relative p-2 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 transition-colors"
-              title="알림"
-            >
-              <Bell className="w-4 h-4" />
-              {totalNotificationCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center">
-                  {totalNotificationCount}
+      <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col min-h-screen sm:min-h-[820px] relative overflow-hidden">
+        
+        {/* 상단 헤더 & 뷰 모드 스위처 */}
+        <header className="px-5 pt-6 pb-3 bg-white sticky top-0 z-20 border-b border-stone-100">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 shrink-0" />
+              <h1 className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">
+                mono todo
+              </h1>
+              {myProfile && (
+                <span className="inline-flex items-center text-[11px] text-zinc-600 bg-stone-100/80 px-2.5 py-0.5 rounded-full font-semibold truncate ml-1 select-none">
+                  <span className="truncate">{myProfile.name}</span>
                 </span>
               )}
-            </button>
 
-            {/* 친구 추가 버튼 */}
-            <button
-              onClick={() => setShowFriendModal(true)}
-              className="p-2 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 transition-colors"
-              title="친구 찾기"
-            >
-              <UserPlus className="w-4 h-4" />
-            </button>
+              {/* 상단 디데이 배지 */}
+              {myDDay ? (
+                <button
+                  type="button"
+                  onClick={openDDayModal}
+                  title={`${myDDay.title} (${myDDay.target_date})`}
+                  className="inline-flex items-center text-[11px] text-zinc-600 hover:text-zinc-900 bg-stone-100/80 hover:bg-stone-200/70 px-2.5 py-0.5 rounded-full font-semibold shrink-0 whitespace-nowrap transition"
+                >
+                  {getDDayLabel(myDDay.target_date, todayStr)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openDDayModal}
+                  title="디데이 추가"
+                  aria-label="디데이 추가"
+                  className="inline-flex items-center justify-center px-2 py-0.5 rounded-full border border-dashed border-stone-300 hover:border-zinc-400 text-zinc-400 hover:text-zinc-700 transition shrink-0"
+                >
+                  <CalendarIcon className="w-3 h-3" />
+                </button>
+              )}
+            </div>
 
-            {/* 설정 버튼 */}
+            <div className="flex items-center gap-1 shrink-0">
+              {viewMode === 'together' && (
+                <button
+                  onClick={() => {
+                    setFriendSearchQuery('');
+                    setShowFriendModal(true);
+                  }}
+                  title="친구 찾기"
+                  aria-label="친구 찾기"
+                  className="p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-zinc-700 transition shrink-0"
+                >
+                  <UserPlus className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* 알림창 버튼 */}
+              <button
+                onClick={() => {
+                  if (myUserId) {
+                    refreshFollows(myUserId);
+                    refreshInteractions(myUserId);
+                    refreshProfiles(myUserId);
+                  }
+                  setShowNotificationModal(true);
+                }}
+                title="알림"
+                aria-label="알림"
+                className="relative p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-stone-100 transition shrink-0"
+              >
+                <Bell className="w-4 h-4" />
+                {totalUnreadNotifications > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                    {totalUnreadNotifications}
+                  </span>
+                )}
+              </button>
+
+              {/* 설정 버튼 */}
+              <button
+                onClick={() => openSettingsModal('followers')}
+                title="설정"
+                aria-label="설정"
+                className="p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-stone-100 transition shrink-0"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* 내 일정 vs 함께 보기 전환 탭 */}
+          <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
             <button
-              onClick={() => openSettingsModal('followers')}
-              className="p-2 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 transition-colors"
-              title="설정"
+              onClick={() => setViewMode('mine')}
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
+                viewMode === 'mine'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-800'
+              }`}
             >
-              <Settings className="w-4 h-4" />
+              <Lock className="w-3.5 h-3.5" />
+              내 일정
+            </button>
+            <button
+              onClick={() => setViewMode('together')}
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
+                viewMode === 'together'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              함께 보기 ({togetherFeed.length})
             </button>
           </div>
         </header>
 
-        {/* 미니 월간 캘린더 */}
-        <section className="px-6 pt-5 pb-4 border-b border-zinc-100">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold tracking-tight">
-              {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
-            </h2>
+        {/* 미니멀 캘린더 영역 */}
+        <section className="px-5 pt-4 pb-3 border-b border-stone-100 bg-stone-50/40">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-zinc-800">
+                {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
+              </span>
+              {monthlyCompletion && (
+                <span
+                  title={`1일~오늘 기준 ${monthlyCompletion.doneCount}/${monthlyCompletion.totalCount} 완료`}
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                    monthlyCompletion.rate === 0
+                      ? 'bg-rose-50 text-rose-600'
+                      : monthlyCompletion.rate === 100
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : 'bg-amber-50 text-amber-600'
+                  }`}
+                >
+                  {monthlyCompletion.rate}%
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => {
@@ -2464,46 +2679,36 @@ export default function App() {
                   setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
                   setSelectedDate(todayStr);
                 }}
-                className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 px-2 py-1 rounded-md hover:bg-zinc-100 transition-colors"
+                className="text-[11px] font-medium px-2 py-1 rounded-md text-zinc-500 hover:bg-stone-200/70 transition mr-1"
               >
                 오늘
               </button>
               <button
                 onClick={() =>
-                  setCurrentMonth(
-                    new Date(
-                      currentMonth.getFullYear(),
-                      currentMonth.getMonth() - 1,
-                      1
-                    )
-                  )
+                  setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))
                 }
-                className="p-1 rounded-lg hover:bg-zinc-100 text-zinc-500"
+                className="p-1 rounded-lg hover:bg-stone-200/70 text-zinc-600"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() =>
-                  setCurrentMonth(
-                    new Date(
-                      currentMonth.getFullYear(),
-                      currentMonth.getMonth() + 1,
-                      1
-                    )
-                  )
+                  setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))
                 }
-                className="p-1 rounded-lg hover:bg-zinc-100 text-zinc-500"
+                className="p-1 rounded-lg hover:bg-stone-200/70 text-zinc-600"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 text-center mb-2">
-            {['일', '월', '화', '수', '목', '금', '토'].map((day) => (
+          <div className="grid grid-cols-7 text-center mb-1.5">
+            {['일', '월', '화', '수', '목', '금', '토'].map((day, idx) => (
               <span
                 key={day}
-                className="text-[11px] font-medium text-zinc-400"
+                className={`text-[11px] font-medium ${
+                  idx === 0 ? 'text-rose-400' : idx === 6 ? 'text-blue-400' : 'text-zinc-400'
+                }`}
               >
                 {day}
               </span>
@@ -2512,45 +2717,44 @@ export default function App() {
 
           <div className="grid grid-cols-7 gap-y-1 text-center">
             {calendarDays.map((dateStr, idx) => {
-              if (!dateStr) return <div key={`empty-${idx}`} className="h-9" />;
+              if (!dateStr) return <div key={`empty-${idx}`} className="h-10" />;
 
+              const dayNum = Number(dateStr.split('-')[2]);
               const isSelected = dateStr === selectedDate;
               const isToday = dateStr === todayStr;
-              const dayNumber = Number(dateStr.split('-')[2]);
 
-              const dayTodos = todos.filter(
-                (t) => t.user_id === myUserId && t.date === dateStr
-              );
-              const hasTodos = dayTodos.length > 0;
-              const allDone =
-                hasTodos && dayTodos.every((t) => t.is_done);
+              const dayTodos = todos.filter((t) => t.user_id === myUserId && t.date === dateStr);
+              const totalCount = dayTodos.length;
+              const doneCount = dayTodos.filter((t) => t.is_done).length;
+              const allDone = totalCount > 0 && doneCount === totalCount;
 
               return (
                 <button
                   key={dateStr}
                   onClick={() => setSelectedDate(dateStr)}
-                  className="h-9 flex flex-col items-center justify-center relative group"
+                  className="flex flex-col items-center justify-center h-10 relative group"
                 >
                   <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs transition-all ${
+                    className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-medium transition-all ${
                       isSelected
-                        ? 'bg-zinc-900 text-white font-semibold'
+                        ? 'bg-zinc-900 text-white font-bold shadow-xs'
                         : isToday
-                        ? 'bg-zinc-100 text-zinc-900 font-semibold'
-                        : 'text-zinc-700 hover:bg-zinc-100'
+                        ? 'bg-stone-200 text-zinc-900 font-bold'
+                        : 'text-zinc-700 group-hover:bg-stone-200/60'
                     }`}
                   >
-                    {dayNumber}
+                    {dayNum}
                   </span>
-                  <span
-                    className={`w-1 h-1 rounded-full mt-0.5 ${
-                      hasTodos
-                        ? allDone
-                          ? 'bg-zinc-900'
-                          : 'bg-zinc-300'
-                        : 'bg-transparent'
-                    }`}
-                  />
+
+                  <div className="h-1.5 flex items-center justify-center mt-0.5">
+                    {totalCount > 0 && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          allDone ? 'bg-emerald-500' : 'bg-zinc-400'
+                        }`}
+                      />
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -2558,73 +2762,22 @@ export default function App() {
         </section>
 
         {/* 메인 콘텐츠 영역 */}
-        <main className="flex-1 px-6 py-5 overflow-y-auto">
-          {renderInviteBanner(false)}
+        <main className="flex-1 px-5 py-5 overflow-y-auto space-y-5">
+          {/* 날짜 헤더 라인 */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
+              {formatKoreanDate(selectedDate)}
+              {selectedDate === todayStr && (
+                <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-zinc-900 text-white align-middle">
+                  TODAY
+                </span>
+              )}
+            </h2>
 
-          {dataLoading ? (
-            <div className="py-12 flex justify-center">
-              <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
-            </div>
-          ) : viewMode === 'mine' ? (
-            /* ================= 내 할 일 뷰 ================= */
-            <div>
-              {/* 날짜 + 스냅샷 버튼 + 디데이 한 줄 헤더 */}
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-lg font-bold tracking-tight">
-                      {formatKoreanDate(selectedDate)}
-                    </h1>
-                    <button
-                      type="button"
-                      onClick={handleOpenSnapshotModal}
-                      className="p-1.5 rounded-lg border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50 transition-colors"
-                      title="오늘의 투두 스냅샷 이미지 저장"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    {totalCount === 0
-                      ? '등록된 할 일이 없습니다'
-                      : `${totalCount}개 중 ${completedCount}개 완료`}
-                  </p>
-                </div>
-
-                {/* 우측 디데이 배지 / 설정 버튼 */}
-                <div className="shrink-0 pt-0.5">
-                  {myDDay ? (
-                    <button
-                      type="button"
-                      onClick={openDDayModal}
-                      className="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/80 transition-colors text-right"
-                      title="디데이 수정 또는 삭제"
-                    >
-                      <span className="text-[11px] font-medium text-zinc-600 max-w-[105px] truncate">
-                        {myDDay.title}
-                      </span>
-                      <span className="text-[11px] font-bold text-zinc-900">
-                        {getDDayLabel(myDDay.target_date, selectedDate)}
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={openDDayModal}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors"
-                      title="디데이 설정"
-                    >
-                      <Plus className="w-3 h-3" />
-                      D-Day
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* 오늘의 한 곡 위젯 */}
-              <div className="mb-5">
-                {mySongForDate ? (
-                  <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/70">
+            {viewMode === 'mine' && (
+              <>
+                <div className="flex-1 min-w-0 flex justify-center">
+                  {mySongForDate ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -2632,782 +2785,893 @@ export default function App() {
                         setSongResults([]);
                         setShowSongModal(true);
                       }}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left group"
-                      title="클릭하여 오늘의 한 곡 변경"
+                      title={`${mySongForDate.track_name} - ${mySongForDate.artist_name}`}
+                      className="max-w-full inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-zinc-700 text-[11px] font-medium transition"
                     >
-                      {mySongForDate.artwork_url ? (
-                        <img
-                          src={mySongForDate.artwork_url}
-                          alt={mySongForDate.track_name}
-                          className="w-8 h-8 rounded-lg object-cover border border-zinc-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-8 h-8 rounded-lg bg-zinc-200 flex items-center justify-center shrink-0">
-                          <Music className="w-3.5 h-3.5 text-zinc-600" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <Music className="w-3 h-3 text-zinc-400 shrink-0" />
-                          <p className="text-xs font-semibold text-zinc-900 truncate group-hover:underline">
-                            {mySongForDate.track_name}
-                          </p>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 truncate">
-                          {mySongForDate.artist_name}
-                        </p>
-                      </div>
+                      <Music className="w-3 h-3 text-zinc-500 shrink-0" />
+                      <span className="truncate whitespace-nowrap">
+                        {mySongForDate.track_name}
+                        <span className="text-zinc-400">
+                          {' '}
+                          · {mySongForDate.artist_name}
+                        </span>
+                      </span>
                     </button>
-
+                  ) : (
                     <button
                       type="button"
-                      onClick={handleDeleteSong}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 transition-colors shrink-0"
-                      title="오늘의 한 곡 삭제"
+                      onClick={() => {
+                        setSongQuery('');
+                        setSongResults([]);
+                        setShowSongModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-stone-300 hover:border-zinc-400 text-zinc-400 hover:text-zinc-700 text-[11px] font-medium transition whitespace-nowrap"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSongQuery('');
-                      setSongResults([]);
-                      setShowSongModal(true);
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-zinc-200 text-zinc-400 hover:text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50/70 transition-all text-xs"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Music className="w-3.5 h-3.5" />
-                      오늘의 한 곡 추가하기
-                    </span>
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* 할 일 추가 입력창 */}
-              <form onSubmit={handleAddTodo} className="mb-5">
-                <div className="flex items-center gap-2 border-b border-zinc-200 pb-2 focus-within:border-zinc-900 transition-colors">
-                  <Plus className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <input
-                    type="text"
-                    value={newTodoText}
-                    onChange={(e) => setNewTodoText(e.target.value)}
-                    placeholder="할 일을 입력하고 Enter..."
-                    className="w-full text-sm bg-transparent placeholder:text-zinc-400 focus:outline-none"
-                  />
-                  {newTodoText.trim() && (
-                    <button
-                      type="submit"
-                      className="text-xs font-medium bg-zinc-900 text-white px-2.5 py-1 rounded-lg shrink-0"
-                    >
-                      추가
+                      <Music className="w-3 h-3 shrink-0" />
+                      <span>오늘의 곡 추가</span>
                     </button>
                   )}
                 </div>
+
+                <span className="text-xs text-zinc-400 font-medium shrink-0 whitespace-nowrap">
+                  {myTodosForDate.filter((t) => t.is_done).length} / {myTodosForDate.length} 완료
+                </span>
+              </>
+            )}
+          </div>
+
+          {dataLoading ? (
+            <div className="py-12 flex justify-center">
+              <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+            </div>
+          ) : viewMode === 'mine' ? (
+            /* VIEW 1: 내 일정 모드 */
+            <div className="space-y-4">
+              <form onSubmit={handleAddTodo} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newTodoText}
+                  onChange={(e) => setNewTodoText(e.target.value)}
+                  placeholder="할 일을 입력하고 Enter..."
+                  className="flex-1 text-sm bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3.5 py-2.5 outline-none transition placeholder:text-zinc-400"
+                />
+                <button
+                  type="submit"
+                  className="p-2.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 transition shrink-0"
+                  aria-label="할 일 추가"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
               </form>
 
-              {/* 할 일 리스트 */}
-              <ul className="space-y-1">
-                {myTodosForDate.map((todo) => {
-                  const isEditing = editingTodoId === todo.id;
-                  const isDragged = draggedTodoId === todo.id;
-                  const isDragOver = dragOverTodoId === todo.id;
+              {myTodosForDate.length === 0 ? (
+                <div className="py-12 text-center text-zinc-400 text-xs space-y-1">
+                  <p>등록된 할 일이 없습니다.</p>
+                  <p className="text-zinc-300">위 입력창에서 오늘의 할 일을 추가해 보세요.</p>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {myTodosForDate.map((todo) => {
+                    const isEditing = editingTodoId === todo.id;
+                    const isDragging = draggedTodoId === todo.id;
+                    const isDragOver = dragOverTodoId === todo.id;
 
-                  return (
-                    <li
-                      key={todo.id}
-                      draggable={!isEditing}
-                      onDragStart={(e) => handleDragStart(e, todo.id)}
-                      onDragOver={(e) => handleDragOver(e, todo.id)}
-                      onDrop={(e) => handleDrop(e, todo.id)}
-                      onDragEnd={handleDragEnd}
-                      className={`group flex items-center justify-between py-2.5 px-2 -mx-2 rounded-xl transition-all relative ${
-                        isDragged
-                          ? 'opacity-40 bg-zinc-100'
-                          : isDragOver
-                          ? 'border-t-2 border-zinc-900 bg-zinc-50'
-                          : 'hover:bg-zinc-50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 flex-1 min-w-0">
-                        {!isEditing && (
-                          <span
-                            className="cursor-grab active:cursor-grabbing text-zinc-300 hover:text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                            title="드래그하여 순서 변경"
-                          >
-                            <GripVertical className="w-3.5 h-3.5" />
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleTodo(todo)}
-                          className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
-                            todo.is_done
-                              ? 'bg-zinc-900 border-zinc-900 text-white'
-                              : 'border-zinc-300 hover:border-zinc-500 bg-white'
-                          }`}
-                        >
-                          {todo.is_done && (
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          )}
-                        </button>
-
+                    return (
+                      <li
+                        key={todo.id}
+                        draggable={!isEditing}
+                        onDragStart={(e) => handleDragStart(e, todo.id)}
+                        onDragOver={(e) => handleDragOver(e, todo.id)}
+                        onDragLeave={() => setDragOverTodoId(null)}
+                        onDrop={(e) => handleDrop(e, todo.id)}
+                        onDragEnd={() => {
+                          setDraggedTodoId(null);
+                          setDragOverTodoId(null);
+                        }}
+                        className={`flex items-center justify-between p-3 rounded-xl bg-stone-50/80 hover:bg-stone-100/80 border transition relative ${
+                          isDragging
+                            ? 'opacity-40 border-zinc-400'
+                            : isDragOver
+                            ? 'border-zinc-900 bg-stone-100'
+                            : 'border-stone-100'
+                        }`}
+                      >
                         {isEditing ? (
-                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-1">
                             <input
                               type="text"
-                              autoFocus
                               value={editingText}
                               onChange={(e) => setEditingText(e.target.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleSaveEditTodo(todo);
-                                } else if (e.key === 'Escape') {
-                                  cancelEditingTodo();
-                                }
+                                if (e.key === 'Enter') saveEdit(todo.id);
+                                if (e.key === 'Escape') cancelEdit();
                               }}
-                              className="w-full text-sm bg-white border border-zinc-300 rounded-lg px-2 py-1 focus:outline-none focus:border-zinc-900"
+                              autoFocus
+                              className="flex-1 text-sm bg-white border border-zinc-300 rounded-lg px-2.5 py-1 outline-none text-zinc-900"
                             />
                             <button
-                              type="button"
-                              onClick={() => handleSaveEditTodo(todo)}
-                              className="p-1 rounded-md bg-zinc-900 text-white hover:bg-zinc-800 shrink-0"
-                              title="저장"
+                              onClick={() => saveEdit(todo.id)}
+                              className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800"
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              저장
                             </button>
                             <button
-                              type="button"
-                              onClick={cancelEditingTodo}
-                              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 shrink-0"
-                              title="취소"
+                              onClick={cancelEdit}
+                              className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-4 h-4" />
                             </button>
                           </div>
                         ) : (
                           <>
-                            <span
-                              onClick={() => handleToggleTodo(todo)}
-                              className={`text-sm cursor-pointer truncate select-none ${
-                                todo.is_done
-                                  ? 'line-through text-zinc-400'
-                                  : 'text-zinc-800'
-                              }`}
-                            >
-                              {todo.title}
-                            </span>
-
-                            {todo.is_private && (
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
                               <span
-                                className="inline-flex items-center gap-0.5 text-[10px] font-medium text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded-md shrink-0"
-                                title="함께 보기에서 친구에게 보이지 않습니다"
+                                title="드래그해서 순서 변경"
+                                className="cursor-grab active:cursor-grabbing text-zinc-300 hover:text-zinc-500 shrink-0"
                               >
-                                <Lock className="w-2.5 h-2.5" />
-                                나만
+                                <GripVertical className="w-4 h-4" />
                               </span>
-                            )}
+                              <button
+                                onClick={() => toggleTodo(todo)}
+                                className={`w-5 h-5 rounded-md flex items-center justify-center border transition shrink-0 ${
+                                  todo.is_done
+                                    ? 'bg-zinc-900 border-zinc-900 text-white'
+                                    : 'border-zinc-300 bg-white'
+                                }`}
+                              >
+                                {todo.is_done && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                              </button>
+                              <span
+                                onClick={() => startEditing(todo)}
+                                title="클릭해서 수정"
+                                className={`text-sm transition cursor-pointer truncate flex-1 ml-1 ${
+                                  todo.is_done ? 'line-through text-zinc-400' : 'text-zinc-800 font-medium'
+                                }`}
+                              >
+                                {todo.title}
+                              </span>
+                              {todo.is_private && (
+                                <span
+                                  title="나만 보기 (함께 보기에 표시되지 않음)"
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-stone-200/80 text-zinc-500 shrink-0"
+                                >
+                                  <Lock className="w-2.5 h-2.5" />
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="relative" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => setOpenMenuId(openMenuId === todo.id ? null : todo.id)}
+                                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+
+                              {openMenuId === todo.id && (
+                                <div className="absolute right-0 mt-1 w-44 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs">
+                                  <button
+                                    onClick={() => startEditing(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5 text-zinc-500" />
+                                    수정하기
+                                  </button>
+                                  <button
+                                    onClick={() => togglePrivate(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                  >
+                                    {todo.is_private ? (
+                                      <>
+                                        <Unlock className="w-3.5 h-3.5 text-zinc-500" />
+                                        나만 보기 해제
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="w-3.5 h-3.5 text-zinc-500" />
+                                        나만 보기
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    onClick={() => repeatTomorrow(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                  >
+                                    <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                                    내일 또 하기
+                                  </button>
+                                  <button
+                                    onClick={() => openCopyToOtherDay(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                  >
+                                    <CalendarIcon className="w-3.5 h-3.5 text-zinc-500" />
+                                    다른 날 또 하기
+                                  </button>
+                                  <button
+                                    onClick={() => postponeToTomorrow(todo)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-amber-600 font-medium"
+                                  >
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                    내일로 미루기
+                                  </button>
+                                  <div className="my-1 border-t border-stone-100" />
+                                  <button
+                                    onClick={() => deleteTodo(todo.id)}
+                                    className="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2 text-rose-500 font-medium"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    삭제하기
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {/* 1번 시안 위치: 할 일 목록 맨 아래 중앙 '스냅샷 저장' 버튼 */}
+              <div className="pt-4 pb-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleOpenSnapshotModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-stone-100 hover:bg-stone-200/80 text-zinc-700 text-xs font-semibold transition"
+                >
+                  <Camera className="w-3.5 h-3.5 text-zinc-600" />
+                  <span>스냅샷 저장</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* VIEW 2: 함께 보기 모드 */
+            <div className="space-y-4">
+              {togetherFeed.map(({ user, song, items }) => {
+                const isMe = user.id === myUserId;
+                const doneCount = items.filter((i) => i.is_done).length;
+
+                return (
+                  <div
+                    key={user.id}
+                    className="p-4 rounded-2xl border border-stone-200/80 bg-stone-50/50 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        {isMe ? (
+                          <>
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-zinc-900 text-white shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold text-zinc-900 truncate">
+                                  {user.name}
+                                </span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 font-semibold shrink-0">
+                                  나
+                                </span>
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openUserProfileModal(user)}
+                            className="flex items-center gap-2 min-w-0 text-left group"
+                          >
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-stone-200 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white transition shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <span className="text-sm font-bold text-zinc-900 group-hover:underline truncate">
+                              {user.name}
+                            </span>
+                          </button>
+                        )}
+
+                        {song && (
+                          <span
+                            title={`${song.track_name} - ${song.artist_name}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-stone-200/80 text-zinc-600 text-[11px] font-medium min-w-0 max-w-[175px]"
+                          >
+                            <Music className="w-2.5 h-2.5 text-zinc-400 shrink-0" />
+                            <span className="truncate whitespace-nowrap">
+                              {song.track_name}
+                              <span className="text-zinc-400">
+                                {' '}
+                                · {song.artist_name}
+                              </span>
+                            </span>
+                          </span>
                         )}
                       </div>
 
-                      {/* 개별 할 일 옵션 메뉴 (...) */}
-                      {!isEditing && (
-                        <div
-                          className="relative ml-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            onClick={() =>
-                              setOpenMenuId(
-                                openMenuId === todo.id ? null : todo.id
-                              )
-                            }
-                            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </button>
+                      <span className="text-xs font-semibold text-zinc-500 shrink-0 whitespace-nowrap">
+                        {items.length > 0
+                          ? `${Math.round((doneCount / items.length) * 100)}%`
+                          : '0%'}
+                      </span>
+                    </div>
 
-                          {openMenuId === todo.id && (
-                            <div className="absolute right-0 top-7 w-44 bg-white rounded-2xl shadow-lg border border-zinc-200/90 py-1.5 z-20 text-xs">
-                              <button
-                                onClick={() => startEditingTodo(todo)}
-                                className="w-full px-3.5 py-2 text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700"
-                              >
-                                <Pencil className="w-3.5 h-3.5 text-zinc-400" />
-                                수정하기
-                              </button>
-                              <button
-                                onClick={() =>
-                                  handleCopyTodoToDate(todo, tomorrowStr, false)
-                                }
-                                className="w-full px-3.5 py-2 text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700"
-                              >
-                                <Copy className="w-3.5 h-3.5 text-zinc-400" />
-                                내일 또 하기
-                              </button>
-                              <button
-                                onClick={() =>
-                                  handleCopyTodoToDate(todo, tomorrowStr, true)
-                                }
-                                className="w-full px-3.5 py-2 text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700"
-                              >
-                                <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
-                                내일로 미루기
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setCustomTargetDate(addDays(selectedDate, 1));
-                                  setCopyModalTodo(todo);
-                                }}
-                                className="w-full px-3.5 py-2 text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700"
-                              >
-                                <CalendarIcon className="w-3.5 h-3.5 text-zinc-400" />
-                                다른 날짜로 복사...
-                              </button>
+                    {items.length === 0 ? (
+                      <p className="text-xs text-zinc-400 pl-1">
+                        {isMe
+                          ? '이 날 공개된 할 일이 없습니다.'
+                          : '공개된 할 일 없이 오늘의 곡만 등록했어요.'}
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {items.map((item) => {
+                          const myReaction = !isMe
+                            ? sentReactions.find((r) => r.todo_id === item.id)
+                            : null;
 
-                              <div className="my-1 border-t border-zinc-100" />
-
-                              <button
-                                onClick={() => handleTogglePrivacy(todo)}
-                                className="w-full px-3.5 py-2 text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700"
-                              >
-                                {todo.is_private ? (
-                                  <>
-                                    <Unlock className="w-3.5 h-3.5 text-zinc-400" />
-                                    친구에게 공개하기
-                                  </>
-                                ) : (
-                                  <>
-                                    <Lock className="w-3.5 h-3.5 text-zinc-400" />
-                                    나만 보기 설정
-                                  </>
-                                )}
-                              </button>
-
-                              <div className="my-1 border-t border-zinc-100" />
-
-                              <button
-                                onClick={() => handleDeleteTodo(todo.id)}
-                                className="w-full px-3.5 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-red-600"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                삭제하기
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : (
-            /* ================= 함께 보기 뷰 (팔로우한 친구만) ================= */
-            <div>
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <h1 className="text-lg font-bold tracking-tight">
-                    함께하는 하루
-                  </h1>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    {formatKoreanDate(selectedDate)} · 팔로우한 친구{' '}
-                    {followingUsers.length}명
-                  </p>
-                </div>
-                <button
-                  onClick={() => setShowFriendModal(true)}
-                  className="text-xs font-medium px-3 py-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 transition-colors"
-                >
-                  + 친구 찾기
-                </button>
-              </div>
-
-              {followingUsers.length === 0 ? (
-                <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-zinc-200">
-                  <p className="text-sm font-medium text-zinc-700 mb-1">
-                    아직 팔로우한 친구가 없어요
-                  </p>
-                  <p className="text-xs text-zinc-400 mb-4">
-                    친구를 검색해 팔로우 신청을 보내고 상대가 수락하면 투두와
-                    오늘의 한 곡을 함께 볼 수 있어요.
-                  </p>
-                  <button
-                    onClick={() => setShowFriendModal(true)}
-                    className="text-xs font-medium px-4 py-2 rounded-xl bg-zinc-900 text-white"
-                  >
-                    친구 찾아보기
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {followingUsers.map((friend) => {
-                    const publicTodos = sortTodos(
-                      todos.filter(
-                        (t) =>
-                          t.user_id === friend.id &&
-                          t.date === selectedDate &&
-                          !t.is_private
-                      )
-                    );
-                    const doneCount = publicTodos.filter(
-                      (t) => t.is_done
-                    ).length;
-
-                    const friendSong = dailySongs.find(
-                      (s) =>
-                        s.user_id === friend.id && s.date === selectedDate
-                    );
-
-                    return (
-                      <div
-                        key={friend.id}
-                        className="p-4 rounded-2xl border border-zinc-200/80 bg-zinc-50/40"
-                      >
-                        <div className="flex items-center justify-between mb-3">
-                          <button
-                            type="button"
-                            onClick={() => openUserProfileModal(friend)}
-                            className="flex items-center gap-2.5 text-left group"
-                            title="프로필 보기"
-                          >
-                            <div className="w-7 h-7 rounded-full bg-zinc-900 text-white text-xs font-semibold flex items-center justify-center group-hover:scale-105 transition-transform">
-                              {friend.name?.[0] || '?'}
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold leading-none group-hover:underline">
-                                {friend.name}
-                              </p>
-                              <p className="text-[11px] text-zinc-400 mt-1">
-                                {friend.handle}
-                              </p>
-                            </div>
-                          </button>
-
-                          <span className="text-xs font-medium text-zinc-500">
-                            {publicTodos.length === 0
-                              ? '일정 없음'
-                              : `${doneCount}/${publicTodos.length} 완료`}
-                          </span>
-                        </div>
-
-                        {/* 친구의 오늘의 한 곡 */}
-                        {friendSong && (
-                          <div className="mb-3 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-zinc-200/70">
-                            {friendSong.artwork_url ? (
-                              <img
-                                src={friendSong.artwork_url}
-                                alt={friendSong.track_name}
-                                className="w-7 h-7 rounded-md object-cover shrink-0"
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded-md bg-zinc-100 flex items-center justify-center shrink-0">
-                                <Music className="w-3.5 h-3.5 text-zinc-500" />
-                              </div>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[11px] font-semibold text-zinc-800 truncate">
-                                {friendSong.track_name}
-                              </p>
-                              <p className="text-[10px] text-zinc-400 truncate">
-                                {friendSong.artist_name}
-                              </p>
-                            </div>
-                            <Music className="w-3 h-3 text-zinc-400 shrink-0" />
-                          </div>
-                        )}
-
-                        {publicTodos.length === 0 ? (
-                          <p className="text-xs text-zinc-400 py-1">
-                            공유된 할 일이 없습니다.
-                          </p>
-                        ) : (
-                          <ul className="space-y-1.5">
-                            {publicTodos.map((item) => {
-                              const myReaction = sentReactions.find(
-                                (r) => r.todo_id === item.id
-                              );
-
-                              return (
-                                <li
-                                  key={item.id}
-                                  className="group flex items-center justify-between gap-2 text-xs py-1 px-1.5 -mx-1.5 rounded-lg hover:bg-white/80 transition-colors relative"
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <span
-                                      className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${
-                                        item.is_done
-                                          ? 'bg-zinc-900 text-white'
-                                          : 'border border-zinc-300 bg-white'
-                                      }`}
-                                    >
-                                      {item.is_done && (
-                                        <Check className="w-3 h-3 stroke-[2.5]" />
-                                      )}
-                                    </span>
-                                    <span
-                                      className={`truncate ${
-                                        item.is_done
-                                          ? 'line-through text-zinc-400'
-                                          : 'text-zinc-700'
-                                      }`}
-                                    >
-                                      {item.title}
-                                    </span>
-                                    {myReaction && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleReactToFriendTodo(
-                                            item,
-                                            friend,
-                                            myReaction.emoji
-                                          )
-                                        }
-                                        className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white border border-zinc-200 text-[11px] leading-none shadow-2xs shrink-0 hover:bg-zinc-100 transition-colors"
-                                        title="클릭하여 반응 취소"
-                                      >
-                                        {myReaction.emoji}
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {/* 친구 투두 복사 / 이모티콘 반응 (...) 메뉴 */}
-                                  <div
-                                    className="relative shrink-0"
-                                    onClick={(e) => e.stopPropagation()}
+                          return (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-stone-100/70 transition relative"
+                            >
+                              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                {isMe ? (
+                                  <button
+                                    onClick={() => toggleTodo(item)}
+                                    className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
+                                      item.is_done
+                                        ? 'bg-zinc-900 border-zinc-900 text-white'
+                                        : 'border-zinc-300 bg-white'
+                                    }`}
                                   >
+                                    {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
+                                  </button>
+                                ) : (
+                                  <span
+                                    className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                      item.is_done
+                                        ? 'bg-zinc-800 border-zinc-800 text-white'
+                                        : 'border-zinc-300 bg-white'
+                                    }`}
+                                  >
+                                    {item.is_done && <Check className="w-3 h-3 stroke-[2.5]" />}
+                                  </span>
+                                )}
+                                <span
+                                  className={`truncate ${
+                                    item.is_done ? 'line-through text-zinc-400' : 'text-zinc-700'
+                                  }`}
+                                >
+                                  {item.title}
+                                </span>
+                              </div>
+
+                              {!isMe && (
+                                <div
+                                  className="flex items-center gap-1 shrink-0 relative"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {item.is_done && myReaction && (
                                     <button
                                       type="button"
                                       onClick={() =>
                                         setOpenTogetherMenuId(
-                                          openTogetherMenuId === item.id
-                                            ? null
-                                            : item.id
+                                          openTogetherMenuId === item.id ? null : item.id
                                         )
                                       }
-                                      className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                                      title="반응 남기기 또는 내 투두로 복사"
+                                      title="반응 수정/삭제"
+                                      className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-white border border-stone-200 text-xs shadow-2xs hover:bg-stone-50 transition"
                                     >
-                                      <MoreHorizontal className="w-3.5 h-3.5" />
+                                      {myReaction.emoji}
                                     </button>
+                                  )}
 
-                                    {openTogetherMenuId === item.id && (
-                                      <div className="absolute right-0 top-6 w-48 bg-white rounded-2xl shadow-lg border border-zinc-200/90 p-2 z-30 text-xs">
-                                        <p className="text-[10px] font-medium text-zinc-400 px-1.5 mb-1.5">
-                                          이모티콘으로 반응하기
-                                        </p>
-                                        <div className="flex items-center justify-between gap-1 px-1 pb-2 mb-1.5 border-b border-zinc-100">
-                                          {PRESET_EMOJIS.map((emoji) => {
-                                            const isSelected =
-                                              myReaction?.emoji === emoji;
-                                            return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenTogetherMenuId(
+                                        openTogetherMenuId === item.id ? null : item.id
+                                      )
+                                    }
+                                    aria-label="친구 할 일 메뉴"
+                                    className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
+                                  >
+                                    <MoreHorizontal className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  {openTogetherMenuId === item.id && (
+                                    <div className="absolute right-0 top-7 w-48 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs">
+                                      {!item.is_done ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSendRemind(item, user)}
+                                          className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
+                                        >
+                                          <Bell className="w-3.5 h-3.5 text-zinc-500" />
+                                          알림 보내기
+                                        </button>
+                                      ) : (
+                                        <div className="px-3 py-1.5 space-y-2">
+                                          <p className="text-[11px] font-semibold text-zinc-500">
+                                            {myReaction ? '반응 수정하기' : '반응 보내기'}
+                                          </p>
+                                          <div className="grid grid-cols-6 gap-1">
+                                            {PRESET_EMOJIS.map((emoji) => (
                                               <button
                                                 key={emoji}
                                                 type="button"
                                                 onClick={() =>
-                                                  handleReactToFriendTodo(
-                                                    item,
-                                                    friend,
-                                                    emoji
-                                                  )
+                                                  handleSendOrUpdateReaction(item, user, emoji)
                                                 }
-                                                className={`w-6 h-6 rounded-lg flex items-center justify-center text-sm transition-transform hover:scale-110 ${
-                                                  isSelected
-                                                    ? 'bg-zinc-900 text-white'
-                                                    : 'hover:bg-zinc-100'
+                                                className={`h-7 rounded-lg flex items-center justify-center text-sm hover:bg-stone-100 transition ${
+                                                  myReaction?.emoji === emoji
+                                                    ? 'bg-stone-200/80 ring-1 ring-zinc-400'
+                                                    : ''
                                                 }`}
                                               >
                                                 {emoji}
                                               </button>
-                                            );
-                                          })}
-                                        </div>
+                                            ))}
+                                          </div>
 
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleCopyFriendTodoToMine(
-                                              item,
-                                              friend
-                                            )
-                                          }
-                                          className="w-full px-2 py-1.5 rounded-lg text-left hover:bg-zinc-50 flex items-center gap-2 text-zinc-700 font-medium"
-                                        >
-                                          <Copy className="w-3.5 h-3.5 text-zinc-400" />
-                                          내 할 일로 복사하기
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </div>
-                    );
-                  })}
+                                          {myReaction && (
+                                            <>
+                                              <div className="border-t border-stone-100 pt-1" />
+                                              <button
+                                                type="button"
+                                                onClick={() => handleDeleteReaction(myReaction)}
+                                                className="w-full py-1.5 text-left hover:bg-rose-50 rounded-md px-1.5 flex items-center gap-1.5 text-rose-500 font-medium"
+                                              >
+                                                <Trash2 className="w-3 h-3" />
+                                                반응 삭제하기
+                                              </button>
+                                            </>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+
+              {acceptedFollowingIds.length === 0 && (
+                <div className="p-4 rounded-2xl border border-dashed border-stone-200 text-center space-y-2">
+                  <p className="text-xs text-zinc-400">
+                    아직 팔로우한 친구가 없습니다.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setFriendSearchQuery('');
+                      setShowFriendModal(true);
+                    }}
+                    className="text-xs font-semibold text-zinc-800 underline"
+                  >
+                    + 친구 검색해서 팔로우 요청 보내기
+                  </button>
                 </div>
               )}
             </div>
           )}
         </main>
 
-        {/* ================= 스냅샷 미리보기 & 옵션 모달 ================= */}
-        {showSnapshotModal && (
-          <div
-            className="fixed inset-0 bg-black/35 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowSnapshotModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[380px] p-5 shadow-xl border border-zinc-100 flex flex-col max-h-[90vh]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Camera className="w-4 h-4 text-zinc-900" />
-                  <h3 className="text-sm font-bold text-zinc-900">
-                    오늘의 투두 스냅샷
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSnapshotModal(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {/* 모달 1: 다른 날 또 하기 */}
+        {copyModalTodo && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-zinc-900">다른 날 또 하기</h3>
+                <p className="text-xs text-zinc-500 truncate">"{copyModalTodo.title}"</p>
               </div>
 
-              {/* 스냅샷 이미지 미리보기 영역 */}
-              <div className="flex-1 overflow-y-auto bg-zinc-100/80 rounded-2xl p-3 flex items-center justify-center mb-3.5 border border-zinc-200/60">
-                {snapshotPreviewUrl ? (
-                  <img
-                    src={snapshotPreviewUrl}
-                    alt="오늘의 투두 스냅샷 미리보기"
-                    className="w-full max-w-[270px] h-auto shadow-sm bg-white"
-                  />
-                ) : (
-                  <div className="py-12">
-                    <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
-                  </div>
-                )}
-              </div>
-
-              {/* 스냅샷 커스텀 옵션 컨트롤 */}
-              <div className="space-y-2.5 mb-4 text-xs">
-                {/* 1. 상단 표기 방식: 아이디(@handle) vs 닉네임 */}
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/70">
-                  <span className="text-zinc-600 font-medium">상단 이름 표기</span>
-                  <div className="bg-zinc-200/70 p-0.5 rounded-lg flex items-center text-[11px] font-medium">
-                    <button
-                      type="button"
-                      onClick={() => setSnapshotIdentityMode('handle')}
-                      className={`px-2.5 py-1 rounded-md transition-all ${
-                        snapshotIdentityMode === 'handle'
-                          ? 'bg-white text-zinc-900 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      아이디
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSnapshotIdentityMode('name')}
-                      className={`px-2.5 py-1 rounded-md transition-all ${
-                        snapshotIdentityMode === 'name'
-                          ? 'bg-white text-zinc-900 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      닉네임
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. 디데이 포함 여부 (디데이가 등록되어 있을 때만 표시) */}
-                {myDDay && (
-                  <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/70 cursor-pointer">
-                    <span className="text-zinc-600 font-medium">
-                      디데이({myDDay.title}) 표시
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={snapshotIncludeDDay}
-                      onChange={(e) => setSnapshotIncludeDDay(e.target.checked)}
-                      className="w-4 h-4 accent-zinc-900 rounded cursor-pointer"
-                    />
-                  </label>
-                )}
-
-                {/* 3. 나만 보기(비공개) 투두 포함 여부 */}
-                <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/70 cursor-pointer">
-                  <span className="text-zinc-600 font-medium">
-                    나만 보기 투두 포함
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={snapshotIncludePrivate}
-                    onChange={(e) =>
-                      setSnapshotIncludePrivate(e.target.checked)
-                    }
-                    className="w-4 h-4 accent-zinc-900 rounded cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              {/* 이미지 다운로드 버튼 */}
-              <button
-                type="button"
-                onClick={handleDownloadSnapshot}
-                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors flex items-center justify-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                PNG 이미지로 저장하기
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ================= 디데이 설정/수정 모달 ================= */}
-        {showDDayModal && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowDDayModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[340px] p-6 shadow-xl border border-zinc-100"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-base font-bold text-zinc-900">
-                  디데이 설정
-                </h3>
-                <button
-                  onClick={() => setShowDDayModal(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-xs text-zinc-400 mb-4">
-                중요한 일정 하나를 고정해 매일 남은 날짜를 확인하세요.
-              </p>
-
-              <form onSubmit={handleSaveDDay} className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                    디데이 이름
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={20}
-                    value={ddayTitleInput}
-                    onChange={(e) => setDdayTitleInput(e.target.value)}
-                    placeholder="예: 정보처리기사 실기, 유럽 여행"
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                    목표 날짜
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={ddayDateInput}
-                    onChange={(e) => setDdayDateInput(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                  />
-                </div>
-
-                <div className="pt-2 flex items-center gap-2">
-                  {myDDay && (
-                    <button
-                      type="button"
-                      onClick={handleDeleteDDay}
-                      disabled={savingDDay}
-                      className="px-3.5 py-2.5 rounded-xl border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
-                    >
-                      삭제
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={savingDDay || !ddayTitleInput.trim()}
-                    className="flex-1 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors disabled:opacity-40"
-                  >
-                    {savingDDay ? '저장 중...' : '저장하기'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* ================= 오늘의 한 곡 검색 모달 ================= */}
-        {showSongModal && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowSongModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[380px] p-6 shadow-xl border border-zinc-100 max-h-[82vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Music className="w-4 h-4 text-zinc-900" />
-                  <h3 className="text-base font-bold">오늘의 한 곡</h3>
-                </div>
-                <button
-                  onClick={() => setShowSongModal(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-xs text-zinc-400 mb-3">
-                {formatKoreanDate(selectedDate)}에 기억하고 싶은 노래를
-                검색하세요.
-              </p>
-
-              <div className="relative mb-3">
-                <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-zinc-600">복제할 날짜 선택</label>
                 <input
-                  type="text"
-                  autoFocus
-                  value={songQuery}
-                  onChange={(e) => setSongQuery(e.target.value)}
-                  placeholder="곡 제목 또는 아티스트 검색..."
-                  className="w-full pl-9 pr-3.5 py-2.5 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+                  type="date"
+                  value={customTargetDate}
+                  onChange={(e) => setCustomTargetDate(e.target.value)}
+                  className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-900"
                 />
               </div>
 
-              <div className="flex-1 overflow-y-auto space-y-1.5 min-h-[180px]">
-                {searchingSongs ? (
-                  <div className="py-12 flex flex-col items-center justify-center gap-2 text-zinc-400">
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span className="text-xs">곡을 찾고 있어요...</span>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  onClick={() => setCopyModalTodo(null)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-500 hover:bg-stone-100"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={confirmCopyToOtherDay}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800"
+                >
+                  복제하기
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 모달 2: 친구 찾기 */}
+        {showFriendModal && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">친구 찾기</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    닉네임 또는 @아이디로 검색해 팔로우 신청을 보내세요.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowFriendModal(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700"
+                >
+                  닫기
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={friendSearchQuery}
+                  onChange={(e) => setFriendSearchQuery(e.target.value)}
+                  placeholder="닉네임 또는 @아이디 입력..."
+                  autoFocus
+                  className="w-full text-xs bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl pl-8 pr-8 py-2.5 outline-none transition"
+                />
+                {friendSearchQuery && (
+                  <button
+                    onClick={() => setFriendSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {!cleanedSearchKeyword ? (
+                  <div className="py-10 text-center space-y-1">
+                    <p className="text-xs text-zinc-400">
+                      친구의 닉네임이나 @아이디를 입력해 주세요.
+                    </p>
+                    <p className="text-[11px] text-zinc-300">
+                      입력한 글자로 시작하는 사용자만 표시됩니다.
+                    </p>
                   </div>
-                ) : !songQuery.trim() ? (
-                  <div className="py-12 text-center text-xs text-zinc-400">
-                    가수 이름이나 노래 제목을 입력해 보세요.
+                ) : searchableUsers.length === 0 ? (
+                  <p className="text-xs text-zinc-400 text-center py-8">
+                    '{friendSearchQuery}'로 시작하는 사용자가 없습니다.
+                  </p>
+                ) : (
+                  searchableUsers.map((user) => {
+                    const followRel = outgoingFollows.find(
+                      (f) => f.following_id === user.id
+                    );
+                    const status = followRel?.status;
+
+                    return (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openUserProfileModal(user)}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 text-left group"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                            {user.name?.[0] || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                              {user.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              {user.handle}
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          onClick={() => handleFollowAction(user.id)}
+                          className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition shrink-0 ${
+                            status === 'accepted'
+                              ? 'bg-zinc-900 text-white'
+                              : status === 'pending'
+                              ? 'bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100'
+                              : 'bg-white border border-stone-200 text-zinc-700 hover:bg-stone-100'
+                          }`}
+                        >
+                          {status === 'accepted' ? (
+                            <>
+                              <UserCheck className="w-3.5 h-3.5" />
+                              팔로잉
+                            </>
+                          ) : status === 'pending' ? (
+                            <>
+                              <Clock className="w-3.5 h-3.5" />
+                              요청됨
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3.5 h-3.5" />
+                              팔로우 신청
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 모달 3: 알림함 */}
+        {showNotificationModal && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">알림</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    팔로우 요청 및 친구들의 할 일 반응을 확인하세요.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {(acceptedNotificationProfiles.length > 0 ||
+                    receivedInteractionProfiles.length > 0) && (
+                    <button
+                      onClick={handleDismissAllNotifications}
+                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                    >
+                      모두 읽음
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowNotificationModal(false)}
+                    className="text-xs text-zinc-400 hover:text-zinc-700"
+                  >
+                    닫기
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4 max-h-80 overflow-y-auto pr-0.5">
+                {receivedInteractionProfiles.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-zinc-500">
+                      할 일 응원 · 알림 ({receivedInteractionProfiles.length})
+                    </p>
+                    {receivedInteractionProfiles.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200/70 gap-2"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                            {item.type === 'reaction' && item.emoji
+                              ? item.emoji
+                              : item.senderProfile.name?.[0] || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-700 leading-snug">
+                              <span className="font-bold text-zinc-900">
+                                {item.senderProfile.name}
+                              </span>
+                              {item.type === 'remind'
+                                ? '님이 할 일을 알림 보냈어요 🔔'
+                                : `님이 ${item.emoji || '👏'} 반응을 남겼어요`}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                              "{item.todo_title}"
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => handleDismissInteraction(item.id)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-zinc-600 text-[11px] font-medium hover:bg-stone-100 shrink-0"
+                        >
+                          확인
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {incomingRequestProfiles.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-zinc-500">
+                      받은 팔로우 요청 ({incomingRequestProfiles.length})
+                    </p>
+                    {incomingRequestProfiles.map(({ follower_id, profile }) => (
+                      <div
+                        key={follower_id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openUserProfileModal(profile)}
+                          className="flex items-center gap-2.5 min-w-0 text-left group"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                            {profile.name?.[0] || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                              {profile.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              {profile.handle} · 팔로우 요청
+                            </p>
+                          </div>
+                        </button>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() =>
+                              handleRespondFollowRequest(follower_id, true)
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800"
+                          >
+                            수락
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleRespondFollowRequest(follower_id, false)
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-zinc-600 text-xs font-medium hover:bg-stone-100"
+                          >
+                            거절
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {acceptedNotificationProfiles.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold text-zinc-500">
+                      팔로우 수락됨 ({acceptedNotificationProfiles.length})
+                    </p>
+                    {acceptedNotificationProfiles.map(({ following_id, profile }) => (
+                      <div
+                        key={following_id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200/70"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openUserProfileModal(profile)}
+                          className="flex items-center gap-2.5 min-w-0 text-left group"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                            {profile.name?.[0] || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs text-zinc-700 truncate group-hover:underline">
+                              <span className="font-bold text-zinc-900">
+                                {profile.name}
+                              </span>
+                              님이 요청을 수락했어요
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              {profile.handle} · 함께 보기 가능
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          onClick={() =>
+                            handleDismissAcceptedNotification(following_id)
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-zinc-600 text-[11px] font-medium hover:bg-stone-100 shrink-0"
+                        >
+                          확인
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {incomingRequestProfiles.length === 0 &&
+                  acceptedNotificationProfiles.length === 0 &&
+                  receivedInteractionProfiles.length === 0 && (
+                    <p className="text-xs text-zinc-400 text-center py-8">
+                      새로운 알림이 없습니다.
+                    </p>
+                  )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 모달 4: 오늘의 한 곡 검색 및 등록 */}
+        {showSongModal && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">오늘의 한 곡</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    {formatKoreanDate(selectedDate)}에 기억하고 싶은 노래를 골라보세요.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowSongModal(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700"
+                >
+                  닫기
+                </button>
+              </div>
+
+              {mySongForDate && (
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-stone-100/90 border border-stone-200/70">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Music className="w-3.5 h-3.5 text-zinc-700 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-zinc-900 truncate">
+                        {mySongForDate.track_name}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 truncate">
+                        {mySongForDate.artist_name}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSong(mySongForDate.id)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium text-rose-500 hover:bg-rose-50 shrink-0"
+                  >
+                    삭제
+                  </button>
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={songQuery}
+                  onChange={(e) => setSongQuery(e.target.value)}
+                  placeholder="곡 제목 또는 아티스트 검색..."
+                  autoFocus
+                  className="w-full text-xs bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl pl-8 pr-8 py-2.5 outline-none transition"
+                />
+                {songQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSongQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                {!songQuery.trim() ? (
+                  <p className="text-xs text-zinc-400 text-center py-8">
+                    노래 제목이나 가수 이름을 입력해 주세요.
+                  </p>
+                ) : searchingSongs ? (
+                  <div className="py-8 flex justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin text-zinc-400" />
                   </div>
                 ) : songResults.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-zinc-400">
+                  <p className="text-xs text-zinc-400 text-center py-8">
                     검색 결과가 없습니다.
-                  </div>
+                  </p>
                 ) : (
                   songResults.map((track) => (
                     <button
@@ -3415,24 +3679,27 @@ export default function App() {
                       type="button"
                       disabled={savingSong}
                       onClick={() => handleSelectSong(track)}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-50 text-left transition-colors disabled:opacity-50"
+                      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-stone-100 text-left transition disabled:opacity-50"
                     >
-                      <img
-                        src={track.artworkUrl60}
-                        alt={track.trackName}
-                        className="w-10 h-10 rounded-lg object-cover border border-zinc-200 shrink-0"
-                      />
+                      {track.artworkUrl60 ? (
+                        <img
+                          src={track.artworkUrl60}
+                          alt={track.trackName}
+                          className="w-9 h-9 rounded-lg object-cover shrink-0 bg-stone-200"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-stone-200 flex items-center justify-center shrink-0">
+                          <Music className="w-4 h-4 text-zinc-500" />
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-zinc-900 truncate">
+                        <p className="text-xs font-bold text-zinc-800 truncate">
                           {track.trackName}
                         </p>
-                        <p className="text-[11px] text-zinc-500 truncate">
+                        <p className="text-[11px] text-zinc-400 truncate">
                           {track.artistName}
                         </p>
                       </div>
-                      <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 shrink-0">
-                        선택
-                      </span>
                     </button>
                   ))
                 )}
@@ -3441,705 +3708,458 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= 상대방 프로필 & 신고 & 차단 모달 ================= */}
-        {selectedUserProfile && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setSelectedUserProfile(null)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[360px] p-6 shadow-xl border border-zinc-100"
-              onClick={(e) => e.stopPropagation()}
+        {/* 모달 5: 디데이 설정 및 수정 */}
+        {showDDayModal && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <form
+              onSubmit={handleSaveDDay}
+              className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl space-y-4"
             >
-              {userModalView === 'profile' ? (
-                <>
-                  {/* 헤더 */}
-                  <div className="flex items-center justify-between mb-5">
-                    <div className="flex items-center gap-2">
-                      <User className="w-4 h-4 text-zinc-900" />
-                      <h3 className="text-sm font-bold text-zinc-900">
-                        프로필
-                      </h3>
-                    </div>
-                    <button
-                      onClick={() => setSelectedUserProfile(null)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* 아바타 + 닉네임 + 아이디 */}
-                  <div className="flex flex-col items-center text-center mb-5">
-                    <div className="w-14 h-14 rounded-full bg-zinc-900 text-white text-lg font-bold flex items-center justify-center mb-2.5">
-                      {selectedUserProfile.name?.[0] || '?'}
-                    </div>
-                    <p className="text-base font-bold text-zinc-900">
-                      {selectedUserProfile.name}
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      {selectedUserProfile.handle}
-                    </p>
-                  </div>
-
-                  {/* 팔로워 / 팔로잉 수 */}
-                  <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 mb-5 text-center">
-                    <div>
-                      <p className="text-sm font-bold text-zinc-900">
-                        {selectedUserCounts.loading
-                          ? '-'
-                          : selectedUserCounts.followers}
-                      </p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">팔로워</p>
-                    </div>
-                    <div className="border-l border-zinc-200/80">
-                      <p className="text-sm font-bold text-zinc-900">
-                        {selectedUserCounts.loading
-                          ? '-'
-                          : selectedUserCounts.following}
-                      </p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">팔로잉</p>
-                    </div>
-                  </div>
-
-                  {/* 팔로우 관계 액션 버튼 */}
-                  <div className="space-y-2 mb-4">
-                    {selectedUserRelationship.isFollowing ? (
-                      <button
-                        type="button"
-                        disabled={processingUserAction}
-                        onClick={handleUnfollowTargetUser}
-                        className="w-full py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-50"
-                      >
-                        팔로잉 취소 (언팔로우)
-                      </button>
-                    ) : selectedUserRelationship.isPending ? (
-                      <div className="w-full py-2.5 rounded-xl bg-zinc-100 text-zinc-500 text-xs font-medium text-center flex items-center justify-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        팔로우 수락 대기중
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={processingUserAction}
-                        onClick={() =>
-                          handleSendFollowRequest(selectedUserProfile)
-                        }
-                        className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        팔로우 신청
-                      </button>
-                    )}
-
-                    {selectedUserRelationship.isFollower && (
-                      <button
-                        type="button"
-                        disabled={processingUserAction}
-                        onClick={handleRemoveFollowerUser}
-                        className="w-full py-2 rounded-xl text-xs font-medium text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50 transition-colors disabled:opacity-50"
-                      >
-                        내 팔로워에서 삭제
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 신고하기 / 차단하기 하단 영역 */}
-                  <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setUserModalView('report')}
-                      className="py-2 rounded-xl text-xs font-medium text-zinc-500 hover:text-amber-700 hover:bg-amber-50/70 transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      신고하기
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUserModalView('blockConfirm')}
-                      className="py-2 rounded-xl text-xs font-medium text-zinc-500 hover:text-red-600 hover:bg-red-50/70 transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <Ban className="w-3.5 h-3.5" />
-                      차단하기
-                    </button>
-                  </div>
-                </>
-              ) : userModalView === 'report' ? (
-                /* ================= 신고하기 뷰 ================= */
-                <>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setUserModalView('profile')}
-                        className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <h3 className="text-sm font-bold text-zinc-900">
-                        사용자 신고하기
-                      </h3>
-                    </div>
-                    <button
-                      onClick={() => setSelectedUserProfile(null)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <p className="text-xs text-zinc-500 mb-3">
-                    <span className="font-semibold text-zinc-800">
-                      {selectedUserProfile.name}
-                    </span>
-                    님의 어떤 점이 불편하셨나요?
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">디데이 설정</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    중요한 목표나 기념일을 상단에 고정하세요.
                   </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDDayModal(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700"
+                >
+                  닫기
+                </button>
+              </div>
 
-                  <form onSubmit={handleSubmitReport} className="space-y-3">
-                    <div className="space-y-1.5">
-                      {REPORT_CATEGORIES.map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => setReportCategory(cat)}
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-left text-xs font-medium transition-colors flex items-center justify-between ${
-                            reportCategory === cat
-                              ? 'border-zinc-900 bg-zinc-900 text-white'
-                              : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
-                          }`}
-                        >
-                          <span>{cat}</span>
-                          {reportCategory === cat && (
-                            <Check className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      ))}
-                    </div>
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-zinc-600">
+                    디데이 제목
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={ddayTitleInput}
+                    onChange={(e) => setDdayTitleInput(e.target.value)}
+                    placeholder="예: 시험, 여행, 프로젝트 마감"
+                    autoFocus
+                    className="w-full text-xs bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl px-3 py-2.5 outline-none transition"
+                  />
+                </div>
 
-                    <div>
-                      <textarea
-                        rows={3}
-                        maxLength={300}
-                        value={reportReason}
-                        onChange={(e) => setReportReason(e.target.value)}
-                        placeholder={
-                          reportCategory === '기타 (직접 입력)'
-                            ? '신고 사유를 자세히 적어주세요 (필수)'
-                            : '추가로 전달할 내용이 있다면 적어주세요 (선택)'
-                        }
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900 resize-none"
-                      />
-                    </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-zinc-600">
+                    목표 날짜
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={ddayDateInput}
+                    onChange={(e) => setDdayDateInput(e.target.value)}
+                    className="w-full text-xs border border-stone-200 rounded-xl px-3 py-2 outline-none focus:border-zinc-900"
+                  />
+                </div>
+              </div>
 
-                    <button
-                      type="submit"
-                      disabled={submittingReport}
-                      className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors disabled:opacity-50"
-                    >
-                      {submittingReport ? '접수 중...' : '신고 접수하기'}
-                    </button>
-                  </form>
-                </>
-              ) : (
-                /* ================= 차단 확인 뷰 ================= */
-                <>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setUserModalView('profile')}
-                        className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <h3 className="text-sm font-bold text-red-600">
-                        사용자 차단
-                      </h3>
-                    </div>
-                    <button
-                      onClick={() => setSelectedUserProfile(null)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+              <div className="flex items-center justify-between pt-1">
+                {myDDay ? (
+                  <button
+                    type="button"
+                    onClick={handleDeleteDDay}
+                    className="px-2.5 py-2 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-50 transition"
+                  >
+                    삭제
+                  </button>
+                ) : (
+                  <div />
+                )}
 
-                  <div className="p-3.5 rounded-2xl bg-red-50/70 border border-red-100 mb-4">
-                    <p className="text-xs font-semibold text-zinc-900 mb-1.5">
-                      {selectedUserProfile.name}님을 차단할까요?
-                    </p>
-                    <ul className="text-[11px] text-zinc-600 space-y-1 list-disc pl-4">
-                      <li>서로의 팔로우 및 팔로잉 관계가 즉시 해제됩니다.</li>
-                      <li>함께 보기와 친구 검색에서 서로 표시되지 않습니다.</li>
-                      <li>
-                        설정 &gt; 차단 관리에서 언제든 차단을 해제할 수 있어요.
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setUserModalView('profile')}
-                      className="py-2.5 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="button"
-                      disabled={processingUserAction}
-                      onClick={handleBlockTargetUser}
-                      className="py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors disabled:opacity-50"
-                    >
-                      {processingUserAction ? '차단 중...' : '차단하기'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDDayModal(false)}
+                    className="px-3 py-2 rounded-xl text-xs font-medium text-zinc-500 hover:bg-stone-100"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingDDay}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {savingDDay ? '저장 중...' : '저장하기'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         )}
 
-        {/* ================= 설정 모달 (메인 / 계정 / 차단 관리 / 회원탈퇴) ================= */}
+        {/* 모달 6: 설정 (메인 / 계정 서브페이지 / 차단된 사용자 서브페이지) */}
         {showSettingsModal && myProfile && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowSettingsModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[380px] p-6 shadow-xl border border-zinc-100 max-h-[85vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {settingsView === 'main' ? (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
+              {settingsView === 'main' && (
                 <>
-                  {/* 메인 설정 뷰 헤더 */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <Settings className="w-4 h-4 text-zinc-900" />
-                      <h3 className="text-base font-bold">설정</h3>
-                    </div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-zinc-900">설정</h3>
                     <button
+                      type="button"
                       onClick={() => setShowSettingsModal(false)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
                     >
-                      <X className="w-4 h-4" />
+                      닫기
                     </button>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto space-y-5 pr-0.5">
-                    {/* 1. 내 프로필 요약 카드 + 계정 / 차단 관리 진입 */}
-                    <div className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200/70">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-zinc-900 text-white text-sm font-bold flex items-center justify-center shrink-0">
-                            {myProfile.name?.[0] || '?'}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-zinc-900 truncate">
-                              {myProfile.name}
-                            </p>
-                            <p className="text-[11px] text-zinc-400 truncate">
-                              {myProfile.handle} · {session.user.email}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setSettingsView('account')}
-                          className="px-2.5 py-1.5 rounded-xl bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors flex items-center gap-1 shrink-0"
-                        >
-                          계정
-                          <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-                        </button>
-                      </div>
-
-                      {/* 차단 관리 바로가기 */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (myUserId) refreshBlocks(myUserId);
-                          setSettingsView('blocked');
-                        }}
-                        className="mt-3 pt-2.5 border-t border-zinc-200/70 w-full flex items-center justify-between text-xs text-zinc-600 hover:text-zinc-900 transition-colors"
-                      >
-                        <span className="flex items-center gap-1.5 font-medium">
-                          <Ban className="w-3.5 h-3.5 text-zinc-400" />
-                          차단 관리
-                        </span>
-                        <span className="flex items-center gap-1 text-[11px] text-zinc-400">
-                          {blockedUsersList.length}명
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </span>
-                      </button>
+                  {/* 아바타 + 핸들 + 팔로워/팔로잉 카운터 */}
+                  <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-stone-50 border border-stone-100">
+                    <div className="w-12 h-12 rounded-full bg-zinc-900 text-white text-base font-bold flex items-center justify-center shrink-0">
+                      {myProfile.name?.[0] || 'U'}
                     </div>
 
-                    {/* 2. 내 고유 초대 링크 */}
-                    <div>
-                      <p className="text-xs font-semibold text-zinc-700 mb-2">
-                        친구 초대 링크
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-zinc-900 truncate">
+                        {myProfile.name}
                       </p>
-                      <div className="flex items-center gap-1.5 p-2 rounded-xl bg-zinc-50 border border-zinc-200">
-                        <input
-                          type="text"
-                          readOnly
-                          value={myInviteUrl}
-                          onFocus={(e) => e.target.select()}
-                          className="w-full bg-transparent text-[11px] text-zinc-600 px-1.5 focus:outline-none truncate"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleCopyInviteLink}
-                          className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] font-medium hover:bg-zinc-800 transition-colors flex items-center gap-1 shrink-0"
-                        >
-                          {copiedInvite ? (
-                            <>
-                              <Check className="w-3 h-3" />
-                              복사됨
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              복사
-                            </>
-                          )}
-                        </button>
-                      </div>
-                      <p className="text-[11px] text-zinc-400 mt-1.5">
-                        링크를 공유하면 친구가 접속 후 바로 팔로우 신청을 보낼 수
-                        있어요.
+                      <p className="text-[11px] text-zinc-400 truncate">
+                        {myProfile.handle}
                       </p>
-                    </div>
 
-                    {/* 3. 팔로워 / 팔로잉 리스트 */}
-                    <div>
-                      <div className="grid grid-cols-2 bg-zinc-100 p-1 rounded-xl text-xs font-medium mb-2.5">
+                      <div className="flex items-center gap-3 mt-1.5">
                         <button
                           type="button"
                           onClick={() => setProfileTab('followers')}
-                          className={`py-1.5 rounded-lg transition-all ${
+                          className={`text-xs transition ${
                             profileTab === 'followers'
-                              ? 'bg-white text-zinc-900 shadow-xs'
+                              ? 'font-bold text-zinc-900'
                               : 'text-zinc-500 hover:text-zinc-800'
                           }`}
                         >
-                          팔로워 {followerUsers.length}
+                          팔로워{' '}
+                          <span className="font-bold text-zinc-900">
+                            {followerProfiles.length}
+                          </span>
                         </button>
+                        <span className="text-zinc-300 text-xs">·</span>
                         <button
                           type="button"
                           onClick={() => setProfileTab('following')}
-                          className={`py-1.5 rounded-lg transition-all ${
+                          className={`text-xs transition ${
                             profileTab === 'following'
-                              ? 'bg-white text-zinc-900 shadow-xs'
+                              ? 'font-bold text-zinc-900'
                               : 'text-zinc-500 hover:text-zinc-800'
                           }`}
                         >
-                          팔로잉 {followingUsers.length}
+                          팔로잉{' '}
+                          <span className="font-bold text-zinc-900">
+                            {followingProfiles.length}
+                          </span>
                         </button>
                       </div>
+                    </div>
+                  </div>
 
-                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
-                        {profileTab === 'followers' ? (
-                          followerUsers.length === 0 ? (
-                            <p className="text-center text-xs text-zinc-400 py-5">
-                              아직 나를 팔로우하는 친구가 없어요.
-                            </p>
-                          ) : (
-                            followerUsers.map((user) => (
-                              <button
-                                key={user.id}
-                                type="button"
-                                onClick={() => openUserProfileModal(user)}
-                                className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-zinc-50 text-left transition-colors"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-700 text-xs font-semibold flex items-center justify-center shrink-0">
-                                    {user.name?.[0] || '?'}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-zinc-900 truncate">
-                                      {user.name}
-                                    </p>
-                                    <p className="text-[11px] text-zinc-400 truncate">
-                                      {user.handle}
-                                    </p>
-                                  </div>
-                                </div>
-                                <ChevronRight className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
-                              </button>
-                            ))
-                          )
-                        ) : followingUsers.length === 0 ? (
-                          <p className="text-center text-xs text-zinc-400 py-5">
-                            아직 팔로우 중인 친구가 없어요.
+                  {/* 팔로워 / 팔로잉 리스트 탭 */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setProfileTab('followers')}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
+                          profileTab === 'followers'
+                            ? 'bg-white text-zinc-900 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        팔로워 ({followerProfiles.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setProfileTab('following')}
+                        className={`py-1.5 text-xs font-semibold rounded-lg transition ${
+                          profileTab === 'following'
+                            ? 'bg-white text-zinc-900 shadow-2xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        팔로잉 ({followingProfiles.length})
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                      {profileTab === 'followers' ? (
+                        followerProfiles.length === 0 ? (
+                          <p className="text-xs text-zinc-400 text-center py-5">
+                            아직 팔로워가 없습니다.
                           </p>
                         ) : (
-                          followingUsers.map((user) => (
+                          followerProfiles.map((user) => (
                             <button
                               key={user.id}
                               type="button"
                               onClick={() => openUserProfileModal(user)}
-                              className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-zinc-50 text-left transition-colors"
+                              className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-7 h-7 rounded-full bg-zinc-900 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                                  {user.name?.[0] || '?'}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-zinc-900 truncate">
-                                    {user.name}
-                                  </p>
-                                  <p className="text-[11px] text-zinc-400 truncate">
-                                    {user.handle}
-                                  </p>
-                                </div>
+                              <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                                {user.name?.[0] || 'U'}
                               </div>
-                              <ChevronRight className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                                  {user.name}
+                                </p>
+                                <p className="text-[11px] text-zinc-400 truncate">
+                                  {user.handle}
+                                </p>
+                              </div>
                             </button>
                           ))
-                        )}
-                      </div>
+                        )
+                      ) : followingProfiles.length === 0 ? (
+                        <p className="text-xs text-zinc-400 text-center py-5">
+                          아직 팔로잉 중인 친구가 없습니다.
+                        </p>
+                      ) : (
+                        followingProfiles.map((user) => (
+                          <button
+                            key={user.id}
+                            type="button"
+                            onClick={() => openUserProfileModal(user)}
+                            className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-stone-50/80 hover:bg-stone-100 text-left transition group"
+                          >
+                            <div className="w-7 h-7 rounded-full bg-stone-200 group-hover:bg-zinc-900 group-hover:text-white transition flex items-center justify-center text-xs font-bold text-zinc-700 shrink-0">
+                              {user.name?.[0] || 'U'}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-zinc-800 group-hover:underline truncate">
+                                {user.name}
+                              </p>
+                              <p className="text-[11px] text-zinc-400 truncate">
+                                {user.handle}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      )}
                     </div>
                   </div>
 
-                  {/* 하단 로그아웃 버튼 */}
-                  <div className="pt-4 mt-4 border-t border-zinc-100">
+                  {/* 친구 초대 링크 공유 카드 */}
+                  <div className="p-3 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                        <Link2 className="w-3.5 h-3.5 text-zinc-600" />
+                        친구 초대 링크
+                      </span>
+                      <span className="text-[10px] text-zinc-400">
+                        링크로 접속 시 바로 팔로우 신청
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value={myInviteUrl}
+                        onFocus={(e) => e.target.select()}
+                        className="flex-1 text-[11px] text-zinc-500 bg-white border border-stone-200 rounded-xl px-2.5 py-2 outline-none truncate"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteLink}
+                        className="px-3 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition shrink-0 whitespace-nowrap"
+                      >
+                        {copiedInvite ? '복사됨 ✓' : '링크 복사'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 계정 & 차단된 사용자 메뉴 */}
+                  <div className="rounded-2xl bg-stone-50 border border-stone-200/70 divide-y divide-stone-200/70 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('account')}
+                      className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-stone-100/80 transition text-left"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                        <User className="w-3.5 h-3.5 text-zinc-500" />
+                        계정
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-zinc-400" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (myUserId) refreshBlocks(myUserId);
+                        setSettingsView('blocked');
+                      }}
+                      className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-stone-100/80 transition text-left"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                        <Ban className="w-3.5 h-3.5 text-zinc-500" />
+                        차단된 사용자
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {blockedUserIds.length > 0 && (
+                          <span className="text-[11px] font-semibold text-zinc-500 bg-stone-200/80 px-1.5 py-0.5 rounded-full">
+                            {blockedUserIds.length}
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-zinc-400" />
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* 로그아웃 버튼 */}
+                  <div className="pt-1">
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full py-2.5 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50/50 transition-colors flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-rose-50 text-zinc-600 hover:text-rose-600 text-xs font-semibold transition flex items-center justify-center gap-1.5"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       로그아웃
                     </button>
                   </div>
                 </>
-              ) : settingsView === 'account' ? (
-                /* ================= 계정 서브 뷰 (닉네임, 비밀번호, 회원탈퇴) ================= */
+              )}
+
+              {settingsView === 'account' && (
                 <>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsView('main')}
-                        className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
-                        title="뒤로 가기"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <h3 className="text-base font-bold">계정</h3>
-                    </div>
+                  <div className="flex items-center justify-between">
                     <button
-                      onClick={() => setShowSettingsModal(false)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
+                      type="button"
+                      onClick={() => setSettingsView('main')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
                     >
-                      <X className="w-4 h-4" />
+                      <ChevronLeft className="w-4 h-4" />
+                      계정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(false)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      닫기
                     </button>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto space-y-5 pr-0.5">
-                    {/* 닉네임 변경 */}
-                    <form onSubmit={handleSaveProfile}>
-                      <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                        닉네임 변경
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          maxLength={20}
-                          value={editNicknameInput}
-                          onChange={(e) => setEditNicknameInput(e.target.value)}
-                          placeholder="새 닉네임 입력"
-                          className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                        />
-                        <button
-                          type="submit"
-                          disabled={
-                            savingProfile ||
-                            !editNicknameInput.trim() ||
-                            editNicknameInput.trim() === myProfile.name
-                          }
-                          className="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors disabled:opacity-40 shrink-0"
-                        >
-                          {savingProfile ? '저장 중' : '저장'}
-                        </button>
-                      </div>
-                    </form>
-
-                    {/* 비밀번호 변경 */}
-                    <form
-                      onSubmit={handleChangePassword}
-                      className="pt-4 border-t border-zinc-100 space-y-2.5"
-                    >
-                      <label className="block text-xs font-semibold text-zinc-700">
-                        비밀번호 변경
-                      </label>
-                      <input
-                        type="password"
-                        minLength={6}
-                        value={newPasswordInput}
-                        onChange={(e) => setNewPasswordInput(e.target.value)}
-                        placeholder="새 비밀번호 (6자 이상)"
-                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                      />
-                      <input
-                        type="password"
-                        minLength={6}
-                        value={confirmPasswordInput}
-                        onChange={(e) =>
-                          setConfirmPasswordInput(e.target.value)
-                        }
-                        placeholder="새 비밀번호 확인"
-                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                      />
-                      <button
-                        type="submit"
-                        disabled={
-                          savingPassword ||
-                          !newPasswordInput ||
-                          !confirmPasswordInput
-                        }
-                        className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors disabled:opacity-40"
-                      >
-                        {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
-                      </button>
-                    </form>
-
-                    {/* 회원탈퇴 */}
-                    <div className="pt-4 border-t border-zinc-100">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteConfirmText('');
-                          setSettingsView('deleteConfirm');
-                        }}
-                        className="w-full py-2.5 rounded-xl border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center justify-center gap-1.5"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        회원탈퇴
-                      </button>
-                    </div>
-                  </div>
-                </>
-              ) : settingsView === 'deleteConfirm' ? (
-                /* ================= 회원탈퇴 최종 확인 서브 뷰 ================= */
-                <>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsView('account')}
-                        className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
-                        title="뒤로 가기"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <h3 className="text-base font-bold text-red-600">
-                        회원탈퇴
-                      </h3>
-                    </div>
-                    <button
-                      onClick={() => setShowSettingsModal(false)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-red-50/70 border border-red-100 mb-4">
-                    <p className="text-xs font-semibold text-zinc-900 mb-1.5">
-                      정말 탈퇴하시겠어요?
-                    </p>
-                    <ul className="text-[11px] text-zinc-600 space-y-1 list-disc pl-4">
-                      <li>
-                        모든 할 일, 디데이, 오늘의 한 곡 기록이 즉시 삭제됩니다.
-                      </li>
-                      <li>팔로워·팔로잉 관계와 프로필 정보가 모두 사라집니다.</li>
-                      <li>삭제된 계정과 데이터는 다시 복구할 수 없습니다.</li>
-                    </ul>
-                  </div>
-
-                  <form onSubmit={handleDeleteAccount} className="space-y-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-500 mb-1.5">
-                        계속하려면 아래에{' '}
-                        <span className="font-bold text-red-600">탈퇴하기</span>
-                        를 입력해 주세요.
-                      </label>
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2"
+                  >
+                    <label className="block text-xs font-bold text-zinc-800">
+                      닉네임 변경
+                    </label>
+                    <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        value={deleteConfirmText}
-                        onChange={(e) => setDeleteConfirmText(e.target.value)}
-                        placeholder="탈퇴하기"
-                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-red-500"
+                        required
+                        maxLength={20}
+                        value={editNicknameInput}
+                        onChange={(e) => setEditNicknameInput(e.target.value)}
+                        placeholder="새 닉네임 입력"
+                        className="flex-1 text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
                       />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsView('account')}
-                        className="py-2.5 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-                      >
-                        취소
-                      </button>
                       <button
                         type="submit"
                         disabled={
-                          deleteConfirmText.trim() !== '탈퇴하기' ||
-                          deletingAccount
+                          savingProfile ||
+                          !editNicknameInput.trim() ||
+                          editNicknameInput.trim() === myProfile.name
                         }
-                        className="py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors disabled:opacity-40"
+                        className="px-3.5 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 disabled:opacity-40 transition shrink-0"
                       >
-                        {deletingAccount ? '탈퇴 처리 중...' : '영구 탈퇴'}
+                        {savingProfile ? '저장 중' : '변경'}
                       </button>
                     </div>
                   </form>
-                </>
-              ) : (
-                /* ================= 차단 관리 서브 뷰 ================= */
-                <>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSettingsView('main')}
-                        className="p-1 -ml-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
-                        title="뒤로 가기"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <h3 className="text-base font-bold">차단 관리</h3>
-                    </div>
+
+                  <form
+                    onSubmit={handleChangePassword}
+                    className="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-2.5"
+                  >
+                    <label className="block text-xs font-bold text-zinc-800">
+                      비밀번호 변경
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPasswordInput}
+                      onChange={(e) => setNewPasswordInput(e.target.value)}
+                      placeholder="새 비밀번호 (6자 이상)"
+                      className="w-full text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmPasswordInput}
+                      onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                      placeholder="새 비밀번호 확인"
+                      className="w-full text-xs bg-white border border-stone-200 focus:border-zinc-900 rounded-xl px-3 py-2.5 outline-none transition"
+                    />
                     <button
-                      onClick={() => setShowSettingsModal(false)}
-                      className="p-1 text-zinc-400 hover:text-zinc-700"
+                      type="submit"
+                      disabled={
+                        savingPassword ||
+                        newPasswordInput.length < 6 ||
+                        newPasswordInput !== confirmPasswordInput
+                      }
+                      className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 disabled:opacity-40 transition"
                     >
-                      <X className="w-4 h-4" />
+                      {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
+                    </button>
+                  </form>
+                </>
+              )}
+
+              {settingsView === 'blocked' && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsView('main')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      차단된 사용자
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(false)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      닫기
                     </button>
                   </div>
 
-                  <p className="text-xs text-zinc-400 mb-3">
-                    차단을 해제하면 친구 검색에서 다시 찾고 팔로우할 수 있어요.
+                  <p className="text-[11px] text-zinc-400">
+                    차단을 해제하더라도 이전에 끊어진 팔로우 관계는 자동으로 복구되지 않습니다.
                   </p>
 
-                  <div className="flex-1 overflow-y-auto space-y-2 max-h-72 pr-0.5">
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
                     {blockedUsersList.length === 0 ? (
-                      <div className="py-12 text-center text-xs text-zinc-400">
-                        차단한 사용자가 없습니다.
+                      <div className="py-10 text-center">
+                        <p className="text-xs text-zinc-400">
+                          차단된 사용자가 없습니다.
+                        </p>
                       </div>
                     ) : (
                       blockedUsersList.map((user) => (
                         <div
                           key={user.id}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-zinc-100 bg-zinc-50/60"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200/70"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-zinc-200 text-zinc-700 text-xs font-semibold flex items-center justify-center shrink-0">
-                              {user.name?.[0] || '?'}
+                            <div className="w-8 h-8 rounded-full bg-stone-200 text-zinc-700 flex items-center justify-center text-xs font-bold shrink-0">
+                              {user.name?.[0] || 'U'}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-zinc-900 truncate">
+                              <p className="text-xs font-bold text-zinc-800 truncate">
                                 {user.name}
                               </p>
                               {user.handle && (
@@ -4154,10 +4174,10 @@ export default function App() {
                             type="button"
                             disabled={unblockingUserId === user.id}
                             onClick={() => handleUnblockUser(user)}
-                            className="px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors disabled:opacity-50 shrink-0"
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-zinc-700 text-[11px] font-semibold transition shrink-0 disabled:opacity-50"
                           >
                             {unblockingUserId === user.id
-                              ? '해제 중...'
+                              ? '해제 중'
                               : '차단 해제'}
                           </button>
                         </div>
@@ -4170,305 +4190,349 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= 날짜 선택 복사 모달 ================= */}
-        {copyModalTodo && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setCopyModalTodo(null)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[340px] p-6 shadow-xl border border-zinc-100"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-base font-bold mb-1">다른 날짜로 복사</h3>
-              <p className="text-xs text-zinc-500 mb-4 truncate">
-                "{copyModalTodo.title}"
-              </p>
+        {/* 모달 7: 상대방 프로필 & 언팔로우 · 팔로워 삭제 · 신고하기 · 차단하기 */}
+        {selectedUserProfile && (
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl space-y-4">
+              {userModalView === 'profile' && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-zinc-500">
+                      사용자 프로필
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUserProfile(null)}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      닫기
+                    </button>
+                  </div>
 
-              <label className="block text-xs font-medium text-zinc-600 mb-1.5">
-                목표 날짜 선택
-              </label>
-              <input
-                type="date"
-                value={customTargetDate}
-                onChange={(e) => setCustomTargetDate(e.target.value)}
-                className="w-full border border-zinc-200 rounded-xl px-3 py-2 text-sm mb-5 focus:outline-none focus:border-zinc-900"
-              />
+                  <div className="flex flex-col items-center text-center space-y-2 pt-1">
+                    <div className="w-14 h-14 rounded-full bg-zinc-900 text-white text-xl font-bold flex items-center justify-center">
+                      {selectedUserProfile.name?.[0] || 'U'}
+                    </div>
+                    <div>
+                      <h4 className="text-base font-bold text-zinc-900">
+                        {selectedUserProfile.name}
+                      </h4>
+                      <p className="text-xs text-zinc-400">
+                        {selectedUserProfile.handle}
+                      </p>
+                    </div>
 
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCopyModalTodo(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={() =>
-                    handleCopyTodoToDate(copyModalTodo, customTargetDate, false)
-                  }
-                  className="flex-1 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800"
-                >
-                  복사하기
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+                    <div className="flex items-center gap-4 pt-1 text-xs text-zinc-500">
+                      <span>
+                        팔로워{' '}
+                        <strong className="text-zinc-900 font-bold">
+                          {selectedUserCounts.loading
+                            ? '-'
+                            : selectedUserCounts.followers}
+                        </strong>
+                      </span>
+                      <span className="text-zinc-300">·</span>
+                      <span>
+                        팔로잉{' '}
+                        <strong className="text-zinc-900 font-bold">
+                          {selectedUserCounts.loading
+                            ? '-'
+                            : selectedUserCounts.following}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
 
-        {/* ================= 친구 찾기 및 팔로우 신청 모달 ================= */}
-        {showFriendModal && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowFriendModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[360px] p-6 shadow-xl border border-zinc-100 max-h-[80vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold">친구 찾기</h3>
-                <button
-                  onClick={() => setShowFriendModal(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* 검색창 */}
-              <div className="relative mb-4">
-                <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={friendSearchQuery}
-                  onChange={(e) => setFriendSearchQuery(e.target.value)}
-                  placeholder="닉네임 또는 @아이디 검색"
-                  className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
-                />
-              </div>
-
-              <div className="space-y-2.5 overflow-y-auto flex-1 pr-1">
-                {discoverableUsers.length === 0 ? (
-                  <p className="text-center text-xs text-zinc-400 py-8">
-                    검색된 사용자가 없습니다.
-                  </p>
-                ) : (
-                  discoverableUsers.map((user) => {
-                    const relation = outgoingFollows.find(
-                      (f) => f.following_id === user.id
-                    );
-                    const status = relation?.status;
-
-                    return (
-                      <div
-                        key={user.id}
-                        className="flex items-center justify-between p-2.5 rounded-2xl border border-zinc-100 hover:bg-zinc-50/70"
+                  <div className="space-y-2 pt-2 border-t border-stone-100">
+                    {isFollowingSelectedUser && (
+                      <button
+                        type="button"
+                        disabled={processingUserAction}
+                        onClick={handleUnfollowTargetUser}
+                        className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-zinc-800 text-xs font-semibold transition disabled:opacity-50"
                       >
+                        언팔로우
+                      </button>
+                    )}
+
+                    {isSelectedUserFollowingMe && (
+                      <button
+                        type="button"
+                        disabled={processingUserAction}
+                        onClick={handleRemoveFollowerUser}
+                        className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-zinc-800 text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        팔로워 삭제
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setUserModalView('report')}
+                      className="w-full py-2.5 rounded-xl bg-stone-50 hover:bg-amber-50 text-zinc-700 hover:text-amber-700 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      신고하기
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setUserModalView('blockConfirm')}
+                      className="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      차단하기
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {userModalView === 'report' && (
+                <form onSubmit={handleSubmitReport} className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-zinc-900">
+                      {selectedUserProfile.name}님 신고하기
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setUserModalView('profile')}
+                      className="text-xs text-zinc-400 hover:text-zinc-700"
+                    >
+                      뒤로
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-zinc-600">
+                      신고 사유 선택
+                    </label>
+                    <div className="space-y-1">
+                      {REPORT_CATEGORIES.map((cat) => (
                         <button
+                          key={cat}
                           type="button"
-                          onClick={() => openUserProfileModal(user)}
-                          className="flex items-center gap-2.5 text-left min-w-0 flex-1"
+                          onClick={() => setReportCategory(cat)}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium border transition ${
+                            reportCategory === cat
+                              ? 'bg-zinc-900 text-white border-zinc-900'
+                              : 'bg-stone-50 text-zinc-700 border-transparent hover:bg-stone-100'
+                          }`}
                         >
-                          <div className="w-8 h-8 rounded-full bg-zinc-100 text-zinc-800 text-xs font-bold flex items-center justify-center shrink-0">
-                            {user.name?.[0] || '?'}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold truncate hover:underline">
-                              {user.name}
-                            </p>
-                            <p className="text-[11px] text-zinc-400 truncate">
-                              {user.handle}
-                            </p>
-                          </div>
+                          {cat}
                         </button>
-
-                        {status === 'accepted' ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 bg-zinc-100 px-2.5 py-1.5 rounded-xl shrink-0">
-                            <UserCheck className="w-3 h-3" />
-                            팔로잉
-                          </span>
-                        ) : status === 'pending' ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-xl shrink-0">
-                            <Clock className="w-3 h-3" />
-                            수락 대기중
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => handleSendFollowRequest(user)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium bg-zinc-900 text-white px-3 py-1.5 rounded-xl hover:bg-zinc-800 transition-colors shrink-0"
-                          >
-                            <UserPlus className="w-3 h-3" />
-                            팔로우 신청
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= 알림함 모달 (팔로우 요청 + 친구 투두 반응/복사) ================= */}
-        {showNotificationModal && (
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
-            onClick={() => setShowNotificationModal(false)}
-          >
-            <div
-              className="bg-white rounded-3xl w-full max-w-[360px] p-6 shadow-xl border border-zinc-100 max-h-[80vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold">알림</h3>
-                <button
-                  onClick={() => setShowNotificationModal(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {totalNotificationCount === 0 ? (
-                <div className="text-center py-10">
-                  <p className="text-xs text-zinc-400">
-                    새로운 알림이 없습니다.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4 overflow-y-auto flex-1 pr-1">
-                  {/* 친구 할 일 반응 / 복사 알림 */}
-                  {unreadTodoInteractionAlerts.length > 0 && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-zinc-400 mb-2">
-                        할 일 소식
-                      </p>
-                      <div className="space-y-2">
-                        {unreadTodoInteractionAlerts.map((alert) => (
-                          <div
-                            key={alert.id}
-                            className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span className="w-7 h-7 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-sm shrink-0">
-                                {alert.type === 'reaction' ? (
-                                  alert.emoji
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5 text-zinc-700" />
-                                )}
-                              </span>
-                              <p className="text-xs text-zinc-700 leading-snug">
-                                <span className="font-semibold">
-                                  {alert.sender.name}
-                                </span>
-                                님이{' '}
-                                <span className="font-medium text-zinc-900">
-                                  '{alert.todo_title_snapshot}'
-                                </span>
-                                {alert.type === 'reaction'
-                                  ? ` 할 일에 ${alert.emoji} 반응을 남겼어요.`
-                                  : ' 할 일을 내 투두로 복사했어요.'}
-                              </p>
-                            </div>
-                            <button
-                              onClick={() =>
-                                handleDismissInteractionAlert(alert.id)
-                              }
-                              className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 shrink-0 px-2 py-1"
-                            >
-                              확인
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+                      ))}
                     </div>
-                  )}
+                  </div>
 
-                  {/* 받은 팔로우 신청 */}
-                  {pendingRequests.length > 0 && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-zinc-400 mb-2">
-                        받은 팔로우 신청
-                      </p>
-                      <div className="space-y-2">
-                        {pendingRequests.map((req) => (
-                          <div
-                            key={req.follower_id}
-                            className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold truncate">
-                                {req.user.name}
-                              </p>
-                              <p className="text-[11px] text-zinc-400 truncate">
-                                팔로우를 신청했습니다
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                onClick={() =>
-                                  handleRejectFollow(req.follower_id)
-                                }
-                                className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white text-[11px] font-medium text-zinc-600 hover:bg-zinc-100"
-                              >
-                                거절
-                              </button>
-                              <button
-                                onClick={() =>
-                                  handleAcceptFollow(req.follower_id)
-                                }
-                                className="px-2.5 py-1.5 rounded-xl bg-zinc-900 text-white text-[11px] font-medium hover:bg-zinc-800"
-                              >
-                                수락
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-zinc-600">
+                      상세 내용{' '}
+                      {reportCategory === '기타 (직접 입력)'
+                        ? '(필수)'
+                        : '(선택)'}
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={300}
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      placeholder="신고 사유를 자세히 적어주세요."
+                      className="w-full text-xs bg-stone-100/80 border border-transparent focus:border-zinc-300 focus:bg-white rounded-xl p-2.5 outline-none resize-none transition"
+                    />
+                  </div>
 
-                  {/* 수락된 팔로우 알림 */}
-                  {unreadAcceptedAlerts.length > 0 && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-zinc-400 mb-2">
-                        소식
-                      </p>
-                      <div className="space-y-2">
-                        {unreadAcceptedAlerts.map((alert) => (
-                          <div
-                            key={alert.following_id}
-                            className="p-3 rounded-2xl bg-zinc-50 border border-zinc-200/70 flex items-center justify-between gap-2"
-                          >
-                            <p className="text-xs text-zinc-700">
-                              <span className="font-semibold">
-                                {alert.user.name}
-                              </span>
-                              님이 팔로우 신청을 수락했어요.
-                            </p>
-                            <button
-                              onClick={() =>
-                                handleDismissAcceptedAlert(alert.following_id)
-                              }
-                              className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 shrink-0 px-2 py-1"
-                            >
-                              확인
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setUserModalView('profile')}
+                      className="px-3 py-2 rounded-xl text-xs font-medium text-zinc-500 hover:bg-stone-100"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingReport}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      {submittingReport ? '접수 중...' : '신고 접수'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {userModalView === 'blockConfirm' && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5 text-center pt-1">
+                    <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                      <Ban className="w-5 h-5" />
                     </div>
-                  )}
+                    <h4 className="text-sm font-bold text-zinc-900">
+                      {selectedUserProfile.name}님을 차단할까요?
+                    </h4>
+                    <p className="text-xs text-zinc-500 leading-relaxed">
+                      차단하면 서로의 팔로우가 즉시 해제되며, 검색과 함께 보기에서 서로 보이지 않게 됩니다.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setUserModalView('profile')}
+                      className="flex-1 py-2.5 rounded-xl bg-stone-100 text-zinc-600 text-xs font-semibold hover:bg-stone-200/80 transition"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processingUserAction}
+                      onClick={handleBlockTargetUser}
+                      className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-50 transition"
+                    >
+                      {processingUserAction ? '처리 중...' : '차단하기'}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* 하단 토스트 메시지 */}
+        {/* 모달 8: 스냅샷 미리보기 & 옵션 설정 & 저장 */}
+        {showSnapshotModal && myProfile && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-zinc-900">스냅샷 저장</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    옵션을 선택하고 오늘의 기록 카드를 이미지로 저장하세요.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSnapshotModal(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700"
+                >
+                  닫기
+                </button>
+              </div>
+
+              {/* 실시간 스냅샷 카드 미리보기 */}
+              <div className="bg-stone-100/90 rounded-2xl p-4 flex justify-center border border-stone-200/70">
+                {snapshotPreviewUrl ? (
+                  <img
+                    src={snapshotPreviewUrl}
+                    alt="스냅샷 미리보기"
+                    className="w-60 max-w-full h-auto shadow-sm bg-white"
+                  />
+                ) : (
+                  <div className="py-16">
+                    <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+                  </div>
+                )}
+              </div>
+
+              {/* 사용자 커스터마이징 옵션 3가지 */}
+              <div className="space-y-2 rounded-2xl bg-stone-50 border border-stone-200/70 p-3">
+                {/* 1) 아이디 vs 닉네임 선택 */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-700">
+                    표시 이름
+                  </span>
+                  <div className="grid grid-cols-2 p-0.5 bg-stone-200/80 rounded-lg text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotIdentityMode('handle')}
+                      className={`px-2.5 py-1 rounded-md transition ${
+                        snapshotIdentityMode === 'handle'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
+                    >
+                      아이디
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotIdentityMode('name')}
+                      className={`px-2.5 py-1 rounded-md transition ${
+                        snapshotIdentityMode === 'name'
+                          ? 'bg-white text-zinc-900 shadow-2xs'
+                          : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
+                    >
+                      닉네임
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2) 디데이 포함 여부 (디데이를 등록한 경우에만 활성 표시) */}
+                {myDDay && (
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/60">
+                    <span className="text-xs font-semibold text-zinc-700">
+                      디데이 포함 ({myDDay.title})
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={snapshotIncludeDDay}
+                      onClick={() => setSnapshotIncludeDDay((prev) => !prev)}
+                      className={`w-9 h-5 rounded-full transition-colors p-0.5 ${
+                        snapshotIncludeDDay ? 'bg-zinc-900' : 'bg-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                          snapshotIncludeDDay ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {/* 3) '나만 보기' 할 일 포함 여부 (달성률 실시간 연동) */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/60">
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-700">
+                      ‘나만 보기’ 할 일 포함
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      달성률도 선택된 할 일 기준으로 자동 계산됩니다
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={snapshotIncludePrivate}
+                    onClick={() => setSnapshotIncludePrivate((prev) => !prev)}
+                    className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 ${
+                      snapshotIncludePrivate ? 'bg-zinc-900' : 'bg-stone-300'
+                    }`}
+                  >
+                    <span
+                      className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                        snapshotIncludePrivate ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* 저장하기 버튼 */}
+              <button
+                type="button"
+                onClick={handleDownloadSnapshot}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                이미지로 저장하기
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 토스트 메시지 */}
         {toastMessage && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50 whitespace-nowrap">
             {toastMessage}
           </div>
         )}
