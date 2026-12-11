@@ -583,6 +583,7 @@ export default function App() {
 
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [openMenuUp, setOpenMenuUp] = useState(false);
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
   const [openTogetherMenuUp, setOpenTogetherMenuUp] = useState(false);
 
@@ -2961,14 +2962,22 @@ export default function App() {
 
                             <div className="relative" onClick={(e) => e.stopPropagation()}>
                               <button
-                                onClick={() => setOpenMenuId(openMenuId === todo.id ? null : todo.id)}
+                                onClick={(e) => {
+                                  if (openMenuId === todo.id) {
+                                    setOpenMenuId(null);
+                                  } else {
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    setOpenMenuUp(window.innerHeight - rect.bottom < 260);
+                                    setOpenMenuId(todo.id);
+                                  }
+                                }}
                                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                               >
                                 <MoreHorizontal className="w-4 h-4" />
                               </button>
 
                               {openMenuId === todo.id && (
-                                <div className="absolute right-0 mt-1 w-44 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs">
+                                <div className={`absolute right-0 ${openMenuUp ? "bottom-full mb-1" : "mt-1"} w-44 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs`}>
                                   <button
                                     onClick={() => startEditing(todo)}
                                     className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
