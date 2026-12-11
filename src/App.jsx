@@ -2970,7 +2970,7 @@ export default function App() {
                                 <div onClick={() => setOpenMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
                                   <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-0.5">
                                   <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
-                                    <p className="text-xs font-semibold text-zinc-800 truncate">{todo.title || todo.text || todo.content}</p>
+                                    <p className="text-sm font-semibold text-zinc-800 truncate">{todo.title || todo.text || todo.content}</p>
                                   </div>
                                   <button
                                     onClick={() => startEditing(todo)}
@@ -3197,7 +3197,7 @@ export default function App() {
                                     <div onClick={() => setOpenTogetherMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
                                     <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-1">
                                       <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
-                                        <p className="text-xs font-semibold text-zinc-800 truncate">{item.title || item.text || item.content}</p>
+                                        <p className="text-sm font-semibold text-zinc-800 truncate">{item.title || item.text || item.content}</p>
                                       </div>
                                       {!item.is_done ? (
                                         <button
