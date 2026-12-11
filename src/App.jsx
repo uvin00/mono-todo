@@ -2967,7 +2967,7 @@ export default function App() {
                                     setOpenMenuId(null);
                                   } else {
                                     const rect = e.currentTarget.getBoundingClientRect();
-                                    setOpenMenuUp(window.innerHeight - rect.bottom < 210 && rect.top > 670);
+                                    setOpenMenuUp(window.innerHeight - rect.bottom < 210 && rect.top > 620);
                                     setOpenMenuId(todo.id);
                                   }
                                 }}
