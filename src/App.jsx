@@ -2785,7 +2785,7 @@ export default function App() {
         </section>
 
         {/* 메인 콘텐츠 영역 */}
-        <main className=" pb-36flex-1 px-5 py-5 overflow-y-auto space-y-5">
+        <main className="flex-1 px-5 py-5 overflow-y-auto space-y-5 pb-32">
           {/* 날짜 헤더 라인 */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
@@ -2967,7 +2967,7 @@ export default function App() {
                                     setOpenMenuId(null);
                                   } else {
                                     const rect = e.currentTarget.getBoundingClientRect();
-                                    setOpenMenuUp(window.innerHeight - rect.bottom < 210 && rect.top > 620);
+                                    setOpenMenuUp(window.innerHeight - rect.bottom < 220 && rect.top > 600);
                                     setOpenMenuId(todo.id);
                                   }
                                 }}
