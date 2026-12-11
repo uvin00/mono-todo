@@ -583,7 +583,6 @@ export default function App() {
 
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [openMenuPos, setOpenMenuPos] = useState({ top: 0, right: 20 });
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
   const [openTogetherMenuUp, setOpenTogetherMenuUp] = useState(false);
 
@@ -2962,30 +2961,15 @@ export default function App() {
 
                             <div className="relative" onClick={(e) => e.stopPropagation()}>
                               <button
-                                onClick={(e) => {
-                              if (openMenuId === todo.id) {
-                                setOpenMenuId(null);
-                              } else {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const menuH = 240;
-                                const openUp = window.innerHeight - rect.bottom < menuH;
-                                const top = openUp
-                                  ? Math.max(60, rect.top - menuH - 4)
-                                  : Math.min(window.innerHeight - menuH - 16, rect.bottom + 4);
-                                setOpenMenuPos({
-                                  top,
-                                  right: Math.max(16, window.innerWidth - rect.right),
-                                });
-                                setOpenMenuId(todo.id);
-                              }
-                            }}
+                                onClick={() => setOpenMenuId(openMenuId === todo.id ? null : todo.id)}
                                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                               >
                                 <MoreHorizontal className="w-4 h-4" />
                               </button>
 
                               {openMenuId === todo.id && (
-                                <div style={{ top: openMenuPos.top, right: openMenuPos.right }} className="fixed w-44 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-50 text-xs">
+                                <div onClick={() => setOpenMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
+                                  <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-2 pt-2 pb-8 text-sm space-y-0.5">
                                   <button
                                     onClick={() => startEditing(todo)}
                                     className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
@@ -3038,6 +3022,7 @@ export default function App() {
                                     <Trash2 className="w-3.5 h-3.5" />
                                     삭제하기
                                   </button>
+                                </div>
                                 </div>
                               )}
                             </div>
