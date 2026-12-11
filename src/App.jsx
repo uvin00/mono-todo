@@ -584,7 +584,6 @@ export default function App() {
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
-  const [openTogetherMenuUp, setOpenTogetherMenuUp] = useState(false);
 
   // 수정 모드 상태
   const [editingTodoId, setEditingTodoId] = useState(null);
@@ -2969,7 +2968,10 @@ export default function App() {
 
                               {openMenuId === todo.id && (
                                 <div onClick={() => setOpenMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
-                                  <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-2 pt-2 pb-8 text-sm space-y-0.5">
+                                  <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-0.5">
+                                  <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
+                                    <p className="text-xs font-semibold text-zinc-800 truncate">{todo.title || todo.text || todo.content}</p>
+                                  </div>
                                   <button
                                     onClick={() => startEditing(todo)}
                                     className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
@@ -3184,15 +3186,7 @@ export default function App() {
 
                                   <button
                                     type="button"
-                                    onClick={(e) => {
-                                        if (openTogetherMenuId === item.id) {
-                                          setOpenTogetherMenuId(null);
-                                        } else {
-                                          const rect = e.currentTarget.getBoundingClientRect();
-                                          setOpenTogetherMenuUp(window.innerHeight - rect.bottom < 200);
-                                          setOpenTogetherMenuId(item.id);
-                                        }
-                                      }}
+                                    onClick={() => setOpenTogetherMenuId(openTogetherMenuId === item.id ? null : item.id)}
                                       aria-label="친구 할 일 메뉴"
                                     className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                                   >
@@ -3200,7 +3194,11 @@ export default function App() {
                                   </button>
 
                                   {openTogetherMenuId === item.id && (
-                                    <div className={`absolute right-0 ${openTogetherMenuUp ? "bottom-7" : "top-7"} w-48 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs`}>
+                                    <div onClick={() => setOpenTogetherMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
+                                    <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-1">
+                                      <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
+                                        <p className="text-xs font-semibold text-zinc-800 truncate">{item.title || item.text || item.content}</p>
+                                      </div>
                                       {!item.is_done ? (
                                         <button
                                           type="button"
@@ -3249,6 +3247,7 @@ export default function App() {
                                         </div>
                                       )}
                                     </div>
+                                  </div>
                                   )}
                                 </div>
                               )}
