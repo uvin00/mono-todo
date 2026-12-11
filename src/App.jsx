@@ -584,6 +584,7 @@ export default function App() {
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
+  const [openTogetherMenuUp, setOpenTogetherMenuUp] = useState(false);
 
   // 수정 모드 상태
   const [editingTodoId, setEditingTodoId] = useState(null);
@@ -2783,7 +2784,7 @@ export default function App() {
         </section>
 
         {/* 메인 콘텐츠 영역 */}
-        <main className="flex-1 px-5 py-5 overflow-y-auto space-y-5">
+        <main className=" pb-36flex-1 px-5 py-5 overflow-y-auto space-y-5">
           {/* 날짜 헤더 라인 */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
@@ -3181,19 +3182,23 @@ export default function App() {
 
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setOpenTogetherMenuId(
-                                        openTogetherMenuId === item.id ? null : item.id
-                                      )
-                                    }
-                                    aria-label="친구 할 일 메뉴"
+                                    onClick={(e) => {
+                                        if (openTogetherMenuId === item.id) {
+                                          setOpenTogetherMenuId(null);
+                                        } else {
+                                          const rect = e.currentTarget.getBoundingClientRect();
+                                          setOpenTogetherMenuUp(window.innerHeight - rect.bottom < 200);
+                                          setOpenTogetherMenuId(item.id);
+                                        }
+                                      }}
+                                      aria-label="친구 할 일 메뉴"
                                     className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                                   >
                                     <MoreHorizontal className="w-3.5 h-3.5" />
                                   </button>
 
                                   {openTogetherMenuId === item.id && (
-                                    <div className="absolute right-0 top-7 w-48 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs">
+                                    <div className={`absolute right-0 ${openTogetherMenuUp ? "bottom-7" : "top-7"} w-48 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs`}>
                                       {!item.is_done ? (
                                         <button
                                           type="button"
