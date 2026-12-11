@@ -583,7 +583,7 @@ export default function App() {
 
   const [newTodoText, setNewTodoText] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [openMenuUp, setOpenMenuUp] = useState(false);
+  const [openMenuPos, setOpenMenuPos] = useState({ top: 0, right: 20 });
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
   const [openTogetherMenuUp, setOpenTogetherMenuUp] = useState(false);
 
@@ -2963,21 +2963,29 @@ export default function App() {
                             <div className="relative" onClick={(e) => e.stopPropagation()}>
                               <button
                                 onClick={(e) => {
-                                  if (openMenuId === todo.id) {
-                                    setOpenMenuId(null);
-                                  } else {
-                                    const rect = e.currentTarget.getBoundingClientRect();
-                                    setOpenMenuUp(window.innerHeight - rect.bottom < 220 && rect.top > 600);
-                                    setOpenMenuId(todo.id);
-                                  }
-                                }}
+                              if (openMenuId === todo.id) {
+                                setOpenMenuId(null);
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const menuH = 240;
+                                const openUp = window.innerHeight - rect.bottom < menuH;
+                                const top = openUp
+                                  ? Math.max(60, rect.top - menuH - 4)
+                                  : Math.min(window.innerHeight - menuH - 16, rect.bottom + 4);
+                                setOpenMenuPos({
+                                  top,
+                                  right: Math.max(16, window.innerWidth - rect.right),
+                                });
+                                setOpenMenuId(todo.id);
+                              }
+                            }}
                                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-200/70 transition"
                               >
                                 <MoreHorizontal className="w-4 h-4" />
                               </button>
 
                               {openMenuId === todo.id && (
-                                <div className={`absolute right-0 ${openMenuUp ? "bottom-full mb-1" : "mt-1"} w-44 bg-white rounded-xl shadow-lg border border-stone-200 py-1.5 z-30 text-xs`}>
+                                <div style={{ top: openMenuPos.top, right: openMenuPos.right }} className="fixed w-44 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-50 text-xs">
                                   <button
                                     onClick={() => startEditing(todo)}
                                     className="w-full px-3.5 py-2 text-left hover:bg-stone-50 flex items-center gap-2 text-zinc-700 font-medium"
