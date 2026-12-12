@@ -676,7 +676,7 @@ export default function App() {
 
     if (profilesData) {
       setAllProfiles(profilesData);
-      const me = profilesData.find((p) => p.id === userId);
+      let me = profilesData.find((p) => p.id === userId);
       if (!me && userId) { const { data: ad } = await supabase.auth.getUser(); const u = ad?.user; if (u) { const m = u.user_metadata || {}; const rawName = m.full_name || m.name || m.nickname || (u.email ? u.email.split("@")[0] : "사용자"); const base = (u.email ? u.email.split("@")[0] : "user").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase() || "user"; const { data: cr } = await supabase.from("profiles").upsert({ id: userId, nickname: rawName, username: base + "_" + String(userId).slice(0, 4) }, { onConflict: "id" }).select().single(); if (cr) { me = cr; setAllProfiles([...profilesData, cr]); } } } setMyProfile(me || null);
     }
   };
