@@ -2556,13 +2556,13 @@ export default function App() {
   // 로그인 후 메인 투두 앱 화면
   return (
     <div
-      className="min-h-screen bg-stone-100 text-zinc-900 flex justify-center py-0 sm:py-6 px-0 sm:px-4 font-sans"
+      className="h-full overflow-hidden bg-stone-100 text-zinc-900 flex justify-center items-center py-0 sm:py-6 px-0 sm:px-4 font-sans"
       onClick={() => {
         setOpenMenuId(null);
         setOpenTogetherMenuId(null);
       }}
     >
-      <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col min-h-screen sm:min-h-[820px] relative overflow-hidden">
+      <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col h-full sm:h-[820px] relative overflow-hidden">
 
         {/* 상단 헤더 & 뷰 모드 스위처 */}
         <header className="px-5 pt-6 pb-3 bg-white sticky top-0 z-20 border-b border-stone-100">
