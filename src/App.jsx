@@ -1073,7 +1073,7 @@ export default function App() {
     }
   };
 
-  const handleSocialLogin = async (provider) => { setAuthSubmitting(true); try { const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } }); if (error) throw error; } catch (err) { alert(err.message || "소셜 로그인 오류"); setAuthSubmitting(false); } };
+  const handleSocialLogin = async (provider) => { setAuthSubmitting(true); try { const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin, ...(provider === "kakao" ? { scopes: "profile_nickname" } : {}) } }); if (error) throw error; } catch (err) { alert(err.message || "소셜 로그인 오류"); setAuthSubmitting(false); } };
   const handleLogout = async () => {
     setShowSettingsModal(false);
     setSettingsView('main');
