@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1044725994564",
+    "project_id": "mntd-c5b7a",
+    "storage_bucket": "mntd-c5b7a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1044725994564:android:1901361d9db47e70625811",
+        "android_client_info": {
+          "package_name": "com.uvin.mytodo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlKIDzZZgWChaS8cr-X7NDwl2-H9Z0nWk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
