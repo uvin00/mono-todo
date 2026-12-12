@@ -769,6 +769,13 @@ export default function App() {
       setAuthLoading(false);
     });
 
+  supabase.auth.getUser().then(({ data, error }) => {
+    if (error || !data?.user) {
+      supabase.auth.signOut({ scope: "local" });
+    }
+  });
+
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
