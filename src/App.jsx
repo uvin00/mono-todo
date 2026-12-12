@@ -2924,15 +2924,12 @@ export default function App() {
                           </div>
                         ) : (
                           <>
-                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                              <span
-                                title="드래그해서 순서 변경"
+                            <div onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === todo.id ? null : todo.id); }} className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><span onClick={(e) => e.stopPropagation()} title="드래그해서 순서 변경"
                                 className="cursor-grab active:cursor-grabbing text-zinc-300 hover:text-zinc-500 shrink-0"
                               >
                                 <GripVertical className="w-4 h-4" />
                               </span>
-                              <button
-                                onClick={() => toggleTodo(todo)}
+                              <button onClick={(e) => { e.stopPropagation(); toggleTodo(todo); }}
                                 className={`w-5 h-5 rounded-md flex items-center justify-center border transition shrink-0 ${todo.is_done
                                   ? 'bg-zinc-900 border-zinc-900 text-white'
                                   : 'border-zinc-300 bg-white'
@@ -2941,8 +2938,6 @@ export default function App() {
                                 {todo.is_done && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                               </button>
                               <span
-                                onClick={() => startEditing(todo)}
-                                title="클릭해서 수정"
                                 className={`text-sm transition cursor-pointer truncate flex-1 ml-1 ${todo.is_done ? 'line-through text-zinc-400' : 'text-zinc-800 font-medium'
                                   }`}
                               >
@@ -3132,13 +3127,7 @@ export default function App() {
 
                           return (
                             <li
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-stone-100/70 transition relative"
-                            >
-                              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                                {isMe ? (
-                                  <button
-                                    onClick={() => toggleTodo(item)}
+                              key={item.id} onClick={(e) => { if (!isMe) { e.stopPropagation(); setOpenTogetherMenuId(openTogetherMenuId === item.id ? null : item.id); } }} className={`flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-stone-100/70 transition relative ${!isMe ? "cursor-pointer" : ""}`}><div className="flex items-center gap-2.5 flex-1 min-w-0">{isMe ? (<button onClick={(e) => { e.stopPropagation(); toggleTodo(item); }}
                                     className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${item.is_done
                                       ? 'bg-zinc-900 border-zinc-900 text-white'
                                       : 'border-zinc-300 bg-white'
