@@ -2967,8 +2967,8 @@ export default function App() {
                               </button>
 
                               {openMenuId === todo.id && (
-                                <div onClick={() => setOpenMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
-                                  <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-0.5">
+                                <div onClick={() => setOpenMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center animate-[fadeIn_0.2s_ease-out]">
+                                  <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-0.5 animate-[slideUp_0.25s_cubic-bezier(0.16,1,0.3,1)]">
                                   <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
                                     <p className="text-sm font-semibold text-zinc-800 truncate">{todo.title || todo.text || todo.content}</p>
                                   </div>
@@ -3194,8 +3194,8 @@ export default function App() {
                                   </button>
 
                                   {openTogetherMenuId === item.id && (
-                                    <div onClick={() => setOpenTogetherMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center">
-                                    <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-1">
+                                    <div onClick={() => setOpenTogetherMenuId(null)} className="fixed inset-0 bg-black/30 z-50 flex items-end justify-center animate-[fadeIn_0.2s_ease-out]">
+                                    <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-white rounded-t-2xl shadow-2xl border-t border-stone-200 px-3 pt-3 pb-8 text-sm space-y-1 animate-[slideUp_0.25s_cubic-bezier(0.16,1,0.3,1)]">
                                       <div className="px-3 py-2.5 mb-1 border-b border-stone-100">
                                         <p className="text-sm font-semibold text-zinc-800 truncate">{item.title || item.text || item.content}</p>
                                       </div>
