@@ -677,7 +677,7 @@ export default function App() {
     if (profilesData) {
       setAllProfiles(profilesData);
       const me = profilesData.find((p) => p.id === userId);
-      setMyProfile(me || null);
+      if (!me && userId) { const { data: ad } = await supabase.auth.getUser(); const u = ad?.user; if (u) { const m = u.user_metadata || {}; const rawName = m.full_name || m.name || m.nickname || (u.email ? u.email.split("@")[0] : "사용자"); const base = (u.email ? u.email.split("@")[0] : "user").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase() || "user"; const { data: cr } = await supabase.from("profiles").upsert({ id: userId, nickname: rawName, username: base + "_" + String(userId).slice(0, 4) }, { onConflict: "id" }).select().single(); if (cr) { me = cr; setAllProfiles([...profilesData, cr]); } } } setMyProfile(me || null);
     }
   };
 
@@ -1073,6 +1073,7 @@ export default function App() {
     }
   };
 
+  const handleSocialLogin = async (provider) => { setAuthSubmitting(true); try { const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } }); if (error) throw error; } catch (err) { alert(err.message || "소셜 로그인 오류"); setAuthSubmitting(false); } };
   const handleLogout = async () => {
     setShowSettingsModal(false);
     setSettingsView('main');
@@ -2436,6 +2437,11 @@ export default function App() {
               {isSignUp ? '계정 만들기' : '로그인'}
             </button>
           </form>
+          <div className="relative my-3"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-zinc-200" /></div><div className="relative flex justify-center text-xs"><span className="bg-white px-2.5 text-zinc-400">또는 간편 로그인</span></div></div>
+          <div className="space-y-2">
+            <button type="button" disabled={authSubmitting} onClick={() => handleSocialLogin("kakao")} className="w-full py-2.5 rounded-xl bg-[#FEE500] text-[#191919] text-sm font-semibold hover:brightness-95 transition flex items-center justify-center gap-2 disabled:opacity-50"><svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.89 5.31 4.71 6.72-.16.59-.61 2.24-.7 2.59-.11.42.15.41.32.3.13-.09 2.09-1.42 2.94-2 .89.13 1.8.2 2.73.2 5.52 0 10-3.58 10-8s-4.48-8-10-8z" /></svg>카카오로 계속하기</button>
+            <button type="button" disabled={authSubmitting} onClick={() => handleSocialLogin("google")} className="w-full py-2.5 rounded-xl bg-white border border-zinc-200 text-zinc-800 text-sm font-semibold hover:bg-stone-50 transition flex items-center justify-center gap-2 disabled:opacity-50"><svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" /><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" /><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" /><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" /></svg>Google로 계속하기</button>
+          </div>
 
           <div className="text-center pt-1">
             <button
