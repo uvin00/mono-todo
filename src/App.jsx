@@ -582,12 +582,6 @@ export default function App() {
   });
 
   const [newTodoText, setNewTodoText] = useState('');
-  const mainRef = useRef(null);
-  useEffect(() => {
-    if (mainRef.current) {
-      mainRef.current.scrollTop = 0;
-    }
-  }, [selectedDate]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [openTogetherMenuId, setOpenTogetherMenuId] = useState(null);
 
@@ -2789,7 +2783,7 @@ export default function App() {
         </section>
 
         {/* 메인 콘텐츠 영역 */}
-        <main ref={mainRef} className="flex-1 min-h-0 px-5 py-5 overflow-y-auto overscroll-contain space-y-5 pb-32">
+        <main className="flex-1 min-h-0 px-5 py-5 overflow-y-auto overscroll-contain space-y-5 pb-32">
           {/* 날짜 헤더 라인 */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <h2 className="text-base font-bold text-zinc-900 shrink-0 whitespace-nowrap">
