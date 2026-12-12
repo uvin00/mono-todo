@@ -3127,8 +3127,8 @@ export default function App() {
 
                           return (
                             <li
-                              key={item.id} onClick={(e) => { if (!isMe) { e.stopPropagation(); setOpenTogetherMenuId(openTogetherMenuId === item.id ? null : item.id); } }} className={`flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-stone-100/70 transition relative ${!isMe ? "cursor-pointer" : ""}`}><div className="flex items-center gap-2.5 flex-1 min-w-0">{isMe ? (<button onClick={(e) => { e.stopPropagation(); toggleTodo(item); }}
-                                    className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${item.is_done
+                              key={item.id} onClick={(e) => { if (!isMe) { e.stopPropagation(); setOpenTogetherMenuId(openTogetherMenuId === item.id ? null : item.id); } }} className={`flex items-center justify-between gap-2 text-sm py-1.5 px-1.5 rounded-lg hover:bg-stone-100/70 transition relative ${!isMe ? "cursor-pointer" : ""}`}><div className="flex items-center gap-2.5 flex-1 min-w-0">{isMe ? (<button onClick={(e) => { e.stopPropagation(); toggleTodo(item); }}
+                                    className={`w-[18px] h-[18px] rounded flex items-center justify-center border transition shrink-0 ${item.is_done
                                       ? 'bg-zinc-900 border-zinc-900 text-white'
                                       : 'border-zinc-300 bg-white'
                                       }`}
@@ -3137,7 +3137,7 @@ export default function App() {
                                   </button>
                                 ) : (
                                   <span
-                                    className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${item.is_done
+                                    className={`w-[18px] h-[18px] rounded flex items-center justify-center border shrink-0 ${item.is_done
                                       ? 'bg-zinc-800 border-zinc-800 text-white'
                                       : 'border-zinc-300 bg-white'
                                       }`}
