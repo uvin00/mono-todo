@@ -1170,6 +1170,10 @@ export default function App() {
 
     setDeletingAccount(true);
     try {
+      // 1. 카카오 연결 끊기(unlink) Edge Function 먼저 호출
+      await supabase.functions.invoke('delete-account');
+
+      // 2. 기존 DB 및 계정 삭제 RPC 호출
       const { error } = await supabase.rpc('delete_my_account');
       if (error) throw error;
 
