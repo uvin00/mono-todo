@@ -2581,8 +2581,8 @@ export default function App() {
       <div className="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-stone-200/80 flex flex-col h-full sm:h-full sm:max-h-[820px] relative overflow-hidden">
 
         {/* 상단 헤더 & 뷰 모드 스위처 */}
-        <header className="px-5 pt-6 pb-3 bg-white sticky top-0 z-20 border-b border-stone-100">
-          <div className="flex items-center justify-between gap-2 mb-4">
+        <header className="px-5 pt-3.5 pb-2.5 bg-white sticky top-0 z-20 border-b border-stone-100">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 shrink-0" />
               <h1 className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">
@@ -4356,7 +4356,7 @@ export default function App() {
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-stone-100">
-                    {isFollowingSelectedUser && (
+                    {isFollowingSelectedUser ? (
                       <button
                         type="button"
                         disabled={processingUserAction}
@@ -4364,6 +4364,26 @@ export default function App() {
                         className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-zinc-800 text-xs font-semibold transition disabled:opacity-50"
                       >
                         언팔로우
+                      </button>
+                    ) : outgoingFollows.some(
+                        (f) => f.following_id === selectedUserProfile.id && f.status === "pending"
+                      ) ? (
+                      <button
+                        type="button"
+                        disabled={processingUserAction}
+                        onClick={() => handleFollowAction(selectedUserProfile.id)}
+                        className="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-zinc-600 text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        요청됨
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={processingUserAction}
+                        onClick={() => handleFollowAction(selectedUserProfile.id)}
+                        className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        팔로우
                       </button>
                     )}
 
