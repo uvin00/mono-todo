@@ -1209,8 +1209,7 @@ export default function App() {
   // 상대방 프로필 모달 열기
   const openUserProfileModal = async (targetUser) => {
     if (!targetUser || targetUser.id === session?.user?.id) return;
-    setShowSettingsModal(false);
-    setShowFriendModal(false);
+
     setSelectedUserProfile(targetUser);
     setUserModalView('profile');
     setReportCategory(REPORT_CATEGORIES[0]);
