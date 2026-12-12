@@ -2570,7 +2570,7 @@ export default function App() {
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 shrink-0" />
               <h1 className="text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">
-                mono todo
+                mntd
               </h1>
               {myProfile && (
                 <span className="inline-flex items-center text-[11px] text-zinc-600 bg-stone-100/80 px-2.5 py-0.5 rounded-full font-semibold truncate ml-1 select-none">
